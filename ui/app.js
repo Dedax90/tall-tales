@@ -1,7 +1,7 @@
 // Tall Tales v2 — UI. Talks only to engine/run.js (+ data for names). Art from img/ (manifest), text fallback.
-import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1797944351'
-import * as R from '../engine/run.js?v=1797944351'
-import { IMG, SLICE, VER } from '../img/manifest.js?v=1797944351'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1797950886'
+import * as R from '../engine/run.js?v=1797950886'
+import { IMG, SLICE, VER } from '../img/manifest.js?v=1797950886'
 
 const app = document.getElementById('app')
 
