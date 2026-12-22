@@ -108,7 +108,7 @@ html.has-tabboss .cammino b.boss{background-image:var(--ui-tabboss)}
 .regole-btn:hover{color:var(--red)}
 .velo{position:absolute;inset:0;background:#1d140bcc;z-index:30;display:grid;place-items:center;padding:16px}
 .regole{max-width:560px;max-height:100%;overflow:auto;background:var(--paper);border:3px double var(--ink);padding:22px 24px 18px;font-size:17px;line-height:1.42;box-shadow:0 14px 40px #000b;display:flex;flex-direction:column}
-html.has-panel .regole{border:22px solid transparent;border-image:var(--ui-panel) 110 / 22px stretch;background:var(--paper) padding-box}
+html.has-panel .regole{border:22px solid transparent;border-image:var(--ui-panel) 190 fill / 38px stretch;background:var(--paper) padding-box}
 .regole h2{font-family:var(--sc);font-size:28px;margin-bottom:6px;text-align:center}
 .regole ul{padding-left:0;list-style:none;margin:0 0 12px}
 .regole li{margin:9px 0;display:flex;gap:10px;align-items:flex-start}
@@ -118,7 +118,7 @@ html.has-panel .regole{border:22px solid transparent;border-image:var(--ui-panel
 .carte{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .carte .carta:has(.bugia:not(:disabled)){padding-bottom:16px}
 .carta{position:relative;border:3px double var(--ink);background:#fffaf0dd;padding:4px 3px 6px;display:grid;justify-items:center;align-content:start;text-align:center;min-width:0;box-shadow:var(--ombra)}
-html.has-cardframe .carta{border:10px solid transparent;border-image:var(--ui-cardframe) 80 / 10px stretch;background:#fffaf0 padding-box;padding:0 1px 2px}
+html.has-cardframe .carta{border:10px solid transparent;border-image:var(--ui-cardframe) 130 fill / 16px stretch;background:#fffaf0 padding-box;padding:0 1px 2px}
 .carta .mazzo{font-family:var(--sc);font-size:11px;letter-spacing:.08em;color:var(--c);line-height:1.1;border-bottom:1px solid var(--c);padding:0 4px}
 .carta .emb{width:clamp(34px,6.5dvh,52px);height:clamp(34px,6.5dvh,52px);display:grid;place-items:center;font-size:26px;margin:2px 0}
 .carta .emb img{width:100%;height:100%;object-fit:contain}
@@ -137,7 +137,7 @@ html.has-cardframe .carta{border:10px solid transparent;border-image:var(--ui-ca
 .fogli{flex:1;min-height:0;display:grid;gap:calc(var(--pad) + 2px);grid-template-rows:repeat(var(--n),minmax(min-content,1fr));overflow-y:auto;scrollbar-width:none;padding:2px 2px 6px;margin:-2px -2px -6px}
 .fogli.uno{grid-template-rows:minmax(0,1fr)}
 .foglio{all:unset;box-sizing:border-box;cursor:pointer;min-height:0;display:grid;grid-template-columns:44% 1fr;background:#fffaf0;border:3px double var(--ink);box-shadow:var(--ombra);transition:transform .15s,box-shadow .15s;overflow:hidden}
-html.has-panel .foglio{border:14px solid transparent;border-image:var(--ui-panel) 110 / 14px stretch;background:#fffaf0 padding-box}
+html.has-panel .foglio{border:14px solid transparent;border-image:var(--ui-panel) 190 fill / 24px stretch;background:#fffaf0 padding-box}
 .foglio:hover,.foglio:focus-visible{transform:translateY(-3px) rotate(-.3deg);box-shadow:0 1px 0 #fff8 inset,0 6px 8px #22170e40,0 18px 30px #22170e33}
 .foglio .vista{position:relative;min-height:0;background:var(--paper2) center 40%/cover;box-shadow:inset 0 0 0 1px var(--ink);overflow:hidden}
 .foglio .vista .chi{position:absolute;left:4%;top:6%;width:96%;height:98%;object-fit:contain;object-position:center bottom;display:grid;place-items:center;font-size:56px;filter:drop-shadow(0 3px 2px #0006)}
@@ -252,7 +252,7 @@ html.has-s-barframe .vita .slot{inset:22% -4px 24% -4px}
 /* items: wooden-framed cards in the type case */
 .cassa{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:8px}
 .attrezzo{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:grid;justify-items:center;align-content:start;text-align:center;gap:1px;background:#fffaf0;border:3px double var(--ink);box-shadow:var(--ombra);padding:6px 3px 6px;min-width:0;transition:transform .12s,box-shadow .12s,filter .2s}
-html.has-cardframe .attrezzo{border:10px solid transparent;border-image:var(--ui-cardframe) 80 / 10px stretch;background:#fffaf0 padding-box;padding:2px 1px 3px}
+html.has-cardframe .attrezzo{border:10px solid transparent;border-image:var(--ui-cardframe) 130 fill / 16px stretch;background:#fffaf0 padding-box;padding:2px 1px 3px}
 button.attrezzo:hover:not([aria-disabled=true]){transform:translateY(-3px);box-shadow:0 1px 0 #fff8 inset,0 6px 8px #22170e40,0 16px 26px #22170e33}
 button.attrezzo:active:not([aria-disabled=true]){transform:translateY(1px)}
 .attrezzo[aria-disabled=true]{filter:grayscale(.9) opacity(.45);cursor:default;box-shadow:none}
