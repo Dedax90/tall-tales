@@ -1,7 +1,7 @@
 // Tall Tales — prototype UI. Talks only to engine/run.js (+ data for names). Art from img/ (manifest), text fallback.
 import { CARDS, FOES, ITEMS, RULES } from '../engine/data.js'
 import * as R from '../engine/run.js'
-import { IMG, SLICE } from '../img/manifest.js'
+import { IMG, SLICE, VER } from '../img/manifest.js'
 
 const app = document.getElementById('app')
 
@@ -17,7 +17,7 @@ const EMOJI = {
 const GLYPH = { heart: '♥', tankard: '🍺', sword: '⚔', shield: '⛨', push: '»', quill: '✒', skull: '☠', hourglass: '⧗', mask: '?', scroll: '☰' }
 const DIR = { what: 'carte', when: 'carte', where: 'carte', who: 'personaggi' }
 const has = (dir, id) => !!IMG[dir]?.[id]
-const src = (dir, id) => `img/${dir}/${id}.${IMG[dir][id]}`
+const src = (dir, id) => `img/${dir}/${id}.${IMG[dir][id]}?v=${VER}`
 const blend = (dir, id) => IMG[dir][id] === 'jpg' ? 'ink' : 'cut'
 const art = (dir, id, cls = '') => has(dir, id)
   ? `<img class="${blend(dir, id)} ${cls}" src="${src(dir, id)}" alt="" draggable="false">`
@@ -247,7 +247,7 @@ function skin() {
   // 3-slice pieces: caps keep their aspect, the middle tile repeats — nothing is stretched
   for (const [id, a] of Object.entries(SLICE ?? {})) {
     root.classList.add(`has-s-${id}`)
-    for (const k of ['l', 'm', 'r']) root.style.setProperty(`--s-${id}-${k}`, `url(img/slice/${id}-${k}.webp)`)
+    for (const k of ['l', 'm', 'r']) root.style.setProperty(`--s-${id}-${k}`, `url(img/slice/${id}-${k}.webp?v=${VER})`)
     root.style.setProperty(`--s-${id}-al`, a.l)
     root.style.setProperty(`--s-${id}-ar`, a.r)
   }
