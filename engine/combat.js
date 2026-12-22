@@ -1,5 +1,5 @@
-import { CARDS, FOES, ITEMS, RULES } from './data.js?v=1797939208'
-import { createRng } from './rng.js?v=1797939208'
+import { CARDS, FOES, ITEMS, RULES } from './data.js?v=1797939362'
+import { createRng } from './rng.js?v=1797939362'
 
 const priority = { block: 0, push: 1, attack: 2, wait: 3 }
 
