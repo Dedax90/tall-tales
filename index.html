@@ -58,15 +58,13 @@ html.has-medallion .gettone{background:var(--ui-medallion) center/contain no-rep
 .gettone b{font-weight:400;position:relative;top:1px}
 
 /* ---------- HUD ---------- */
-.hud{flex:none;position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:clamp(8px,2vw,26px);padding:8px var(--pad) 9px;
+.hud{flex:none;position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:clamp(8px,2vw,26px);padding:8px var(--pad) 9px;
   background:linear-gradient(#ead7ae,#dcc597);border-bottom:4px double var(--ink)}
-.hud h1 img{display:block;height:clamp(40px,5.4vw,56px);width:auto;filter:drop-shadow(0 1px 1px #0004)}
 .tavola h1 img{display:block;margin:0 auto;width:78cqw;height:auto;filter:drop-shadow(0 3px 4px #0006)}
-.hud h1{font-family:var(--black);font-size:clamp(22px,3vw,32px);line-height:1;color:var(--red2);text-shadow:0 1px 0 #fff8}
 .stats{display:flex;gap:8px}
 .stat{display:inline-flex;align-items:center;gap:5px;font-family:var(--sc);font-size:19px;line-height:1;padding:4px 12px 4px 8px;border:3px double var(--ink);background:#fffaf0aa}
 .stat .ic{width:24px;height:24px}
-.cammino{display:flex;align-items:center;min-width:0}
+.cammino{display:flex;align-items:center;min-width:0;padding:0 6px}
 .cammino span{flex:1;height:0;min-width:6px;border-top:2px dotted var(--ink2)}
 .cammino b{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-family:var(--sc);font-weight:400;font-size:14px;background:var(--paper);transition:transform .2s}
 html.has-tab .cammino b{border:0;background:var(--ui-tab) center/contain no-repeat;color:#fff3dc;text-shadow:0 1px 0 #2a1a08,0 0 3px #2a1a08;filter:drop-shadow(0 2px 1px #0006)}
@@ -76,7 +74,7 @@ html.has-tab .cammino b.qui{box-shadow:none;filter:drop-shadow(0 0 5px #c0392b) 
 .cammino b.boss{width:34px;height:34px}
 html.has-tabboss .cammino b.boss{background-image:var(--ui-tabboss)}
 .cammino b.boss .ic{width:24px;height:24px}
-@media (max-width:759px){.hud{grid-template-columns:1fr auto;row-gap:7px}.cammino{grid-column:1/-1;grid-row:2;padding:0 6px}}
+
 
 /* ---------- headings ---------- */
 .intesta{flex:none;display:flex;align-items:baseline;gap:2px 14px;flex-wrap:wrap}
@@ -277,8 +275,6 @@ button.attrezzo:active:not([aria-disabled=true]){transform:translateY(1px)}
 /* ---------- phones: the scene gets the room ---------- */
 @media (max-width:899px){
   .hud{padding:5px 10px 6px;row-gap:4px}
-  .hud h1{font-size:21px}
-  .hud h1 img{height:38px}
   .stat{font-size:17px}
   html.has-s-plaque .stat{--h:28px;font-size:16px}
   .stat .ic{width:20px;height:20px}
