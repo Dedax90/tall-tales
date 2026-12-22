@@ -1,6 +1,6 @@
-import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1797943685'
-import { createRng } from './rng.js?v=1797943685'
-import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797943685'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1797944351'
+import { createRng } from './rng.js?v=1797944351'
+import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797944351'
 
 const itemPools = { starter: [], loot: [] }
 for (const [id, item] of Object.entries(ITEMS)) itemPools[item.pool].push(id)

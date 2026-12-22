@@ -1,7 +1,7 @@
 // Tall Tales v2 — UI. Talks only to engine/run.js (+ data for names). Art from img/ (manifest), text fallback.
-import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1797943685'
-import * as R from '../engine/run.js?v=1797943685'
-import { IMG, SLICE, VER } from '../img/manifest.js?v=1797943685'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1797944351'
+import * as R from '../engine/run.js?v=1797944351'
+import { IMG, SLICE, VER } from '../img/manifest.js?v=1797944351'
 
 const app = document.getElementById('app')
 
@@ -146,7 +146,7 @@ function rulesSheet() {
       <li>${ic('hourglass')}<span><b>Fights:</b> draw a hand from your kit, set each card once on the stick, then <i>Let it happen</i>. ${ic('shield')} A parry only catches blows landing shortly after it; ${ic('push')} pushed past the end, a move never happens.</span></li>
       <li>${ic('quill')}<span><b>Lie</b> about who, when or where; say <i>“No, wait…”</i> to tell a bad turn again (once per event); <b>boast</b> an absurd weapon.</span></li>
       <li>${ic('tankard')}<span>All of it costs <b>credibility</b>. Honest wins and requests win it back. At zero nobody believes you — and a dead storyteller only gets half the applause.</span></li>
-    </ul><button class="asse${T('plank')}">Got it</button></div></div>`
+    </ul><button class="salta" id="tips-again">Show the first-tale tips again</button><button class="asse${T('plank')}">Got it</button></div></div>`
 }
 
 /* ---------- road ---------- */
@@ -374,6 +374,48 @@ function endScreen() {
     </div></div>`
 }
 
+
+/* ---------- first-tale tips ---------- */
+const TIPS = [
+  { id: 'goal', when: () => run.phase === 'road', at: '.stats', title: 'You are telling a tale in a tavern',
+    text: () => `${ic('heart')} is your health, ${ic('tankard')} your <b>credibility</b>, ${ic('scroll')} the <b>applause</b> you have won. Get as much applause as you can and reach the final duel alive. The credibility you have left counts double at the end.` },
+  { id: 'road', when: () => run.phase === 'road' && run.offers.length > 1, at: '.fogli', title: 'What happened next?',
+    text: () => `Each sheet is a possible chapter: <b>what</b> happened, <b>who</b> you met, <b>when</b> and <b>where</b>. The number on the foe is its <b>fame</b>, the applause you get for beating it.` },
+  { id: 'requests', when: () => run.phase === 'road' && run.offers.length > 1, at: '.richieste', title: 'The tavern wants…',
+    text: () => `These are the crowd’s requests. A chapter that gives them what they want is marked with a red ribbon: +${RULES.requestApplause} applause and some credibility back. When one is fulfilled, a new one comes along.` },
+  { id: 'hand', when: () => run.phase === 'combat', at: '.mano', title: 'Your hand',
+    text: () => `These cards come from your items. Tap one to put it on the stick. ${tu(2)} is how many moments it takes. Each card goes on the stick only once per turn. Tap it on the stick to take it back.` },
+  { id: 'stick', when: () => run.phase === 'combat', at: '#linea', title: 'The stick: one turn, moment by moment',
+    text: () => `The top row is what the foe will do. Put a ${ic('shield')} <b>parry</b> just before its blow: a parry only catches what lands in the next few moments. ${ic('push')} pushes delay the foe’s moves, and a move pushed past the end never happens. When you are ready: <b>Let it happen</b>.` },
+  { id: 'lie', when: () => run.phase === 'combat' && run.current.combat.turn >= 2, at: '.bugia', title: 'It’s your tale, after all',
+    text: () => `Bad fight? Tap the ${ic('quill')} on WHO, WHEN or WHERE and <b>lie</b>: the card changes and the fight changes with it. Each lie costs credibility. At zero, nobody believes you and the tavern boos you out.` },
+  { id: 'boast', when: () => run.phase === 'combat' && run.current.combat.turn >= 2, at: '#boast', title: 'Boast!',
+    text: () => `Claim you had an absurd weapon with you: a cannon in your boot, Charlemagne’s sword… It costs credibility, but if you win, the crowd adds +${RULES.boastApplause} applause.` },
+  { id: 'retell', when: () => !busy && R.canRetell(run), at: '#retell', title: '“No, wait… that’s not how it went!”',
+    text: () => `Did the last turn go badly, or did you die? Tell it again: the turn rewinds and you change one card of the story. You can do it only once per event, and it costs a lot of credibility.` },
+  { id: 'loot', when: () => run.phase === 'loot', at: '.scelte.oggetti', title: 'Spoils',
+    text: () => `An item brings new cards into your deck: they are listed under it. You can carry ${RULES.inventorySize} items. Picking one more makes you leave one behind.` },
+  { id: 'rest', when: () => run.phase === 'rest', at: '.mazzo-intero', title: 'A quiet rest',
+    text: () => `Heal, or <b>sharpen</b> one card: either a stronger number or one moment quicker. Each card can be sharpened only once.` },
+  { id: 'market', when: () => run.phase === 'market', at: '.scelte', title: 'The market',
+    text: () => `Swap one of your items for one of these. Pick what you want first, then what you give away.` },
+  { id: 'end', when: () => run.phase === 'end', at: '.piede', title: 'And that’s the tale!',
+    text: () => `This is the story you told, word for word. Score = applause + 2 × credibility left. Die and you keep half of it. Get booed and you get nothing.` },
+]
+const seen = new Set(JSON.parse(localStorage.getItem('tt-tips') || '[]'))
+let tip = null
+const saveSeen = () => localStorage.setItem('tt-tips', JSON.stringify([...seen]))
+const tipsOff = () => seen.has('off')
+function nextTip() {
+  if (screen === 'title' || !run || busy || rules || overlay || tipsOff()) return null
+  return TIPS.find(t => !seen.has(t.id) && t.when()) ?? null
+}
+function tipHtml() {
+  return `<div class="consiglio-velo" id="tip-veil"><div class="consiglio" role="dialog" aria-live="polite">
+    <h3>${tip.title}</h3><p>${tip.text()}</p>
+    <div class="consiglio-piede"><button class="salta" id="tip-off">No more tips</button><button class="asse${T('plank')}" id="tip-ok">Got it</button></div></div></div>`
+}
+
 /* ---------- frame ---------- */
 function skin() {
   const root = document.documentElement
@@ -394,6 +436,13 @@ function draw() {
   else app.innerHTML = hud() + `<main>${SCREENS[run.phase]?.() ?? endScreen()}</main>`
   if (rules) app.insertAdjacentHTML('beforeend', rulesSheet())
   if (overlay) app.insertAdjacentHTML('beforeend', overlayHtml())
+  tip = nextTip()
+  if (tip) {
+    app.insertAdjacentHTML('beforeend', tipHtml())
+    const target = [...app.querySelectorAll(tip.at)].find(el => el.offsetParent)
+    if (target) { target.classList.add('indicato'); target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }
+    if (target && target.getBoundingClientRect().top > innerHeight * .5) app.querySelector('.consiglio-velo').classList.add('in-alto')
+  }
   app.insertAdjacentHTML('beforeend', `<div class="avviso${T('scroll')}" id="avviso"></div>`)
 }
 
@@ -412,6 +461,13 @@ function flash(m) {
 }
 
 app.addEventListener('click', async e => {
+  if (tip) {
+    if (e.target.id === 'tip-off') { seen.add('off'); saveSeen() }
+    else if (e.target.closest('#tip-ok')) { seen.add(tip.id); saveSeen() }
+    else return
+    tip = null; return draw()
+  }
+  if (rules && e.target.id === 'tips-again') { seen.clear(); saveSeen(); rules = false; draw(); return flash('Tips are back on.') }
   if (rules) { if (e.target.closest('.asse') || e.target.id === 'rules-close') { rules = false; draw() } return }
   if (overlay) {
     const o = e.target.closest('[data-lie-pick],[data-retell],[data-boast],#overlay-cancel')

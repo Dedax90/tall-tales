@@ -411,10 +411,29 @@ button.attrezzo:active:not([aria-disabled=true]){transform:translateY(1px)}
 @media (max-width:899px){.foglio .voluto{font-size:12px;padding:1px 6px 2px;bottom:5px}.foglio .fama{font-size:14px}.foglio .fama .ic{width:18px;height:18px}}
 @media (max-width:420px){.hud{gap:6px;padding-left:8px;padding-right:8px}.stats{gap:3px}html.has-s-plaque .stats .stat{--h:26px;font-size:14px;gap:2px}.stats .stat .ic{width:17px;height:17px}
   .cammino{padding:0 3px}.cammino span{min-width:3px}.cammino b{width:19px;height:19px;font-size:11px}.cammino b.boss{width:24px;height:24px}.cammino b.boss .ic{width:17px;height:17px}.cammino b.qui{transform:scale(1.22)}}
+
+/* first-tale tips */
+.consiglio-velo{position:absolute;inset:0;z-index:28;display:flex;align-items:flex-end;justify-content:center;padding:14px;background:linear-gradient(transparent 40%,#1d140b88)}
+.consiglio-velo.in-alto{align-items:flex-start;background:linear-gradient(#1d140b88,transparent 60%)}
+.consiglio{position:relative;max-width:520px;width:100%;background:var(--paper);border:3px double var(--ink);padding:14px 18px 12px;box-shadow:0 10px 30px #000a;font-size:16.5px;line-height:1.38;animation:entra .35s ease-out}
+html.has-panel .consiglio{border:16px solid transparent;border-image:var(--ui-panel) 190 fill / 28px stretch;background:var(--paper) padding-box}
+.consiglio h3{font-family:var(--sc);font-size:21px;color:var(--red);margin:0 0 4px}
+.consiglio p{margin:0 0 8px}
+.consiglio .ic{width:22px;height:22px;vertical-align:-5px}
+.consiglio .gettone{vertical-align:-3px}
+.consiglio-piede{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.consiglio-piede .asse{min-width:130px;height:44px}
+.salta{border:0;background:none;font-family:var(--sc);font-size:15px;color:var(--ink2);text-decoration:underline dotted;padding:6px 2px}
+.salta:hover{color:var(--red)}
+.regole .salta{align-self:center;margin-bottom:6px}
+.indicato{position:relative;z-index:29;outline:3px solid var(--red);outline-offset:4px;border-radius:6px;animation:indica 1.3s ease-in-out infinite}
+@keyframes indica{50%{outline-color:#b2221a33;outline-offset:8px}}
+@keyframes entra{from{transform:translateY(16px);opacity:0}}
+@media (max-width:520px){.consiglio{font-size:15px;padding:10px 12px 8px}.consiglio h3{font-size:18px}html.has-panel .consiglio{border-width:12px}}
 </style>
 </head>
 <body>
 <div id="app"><main><p>Loading…</p></main></div>
-<script type="module" src="ui/app.js?v=1797943685"></script>
+<script type="module" src="ui/app.js?v=1797944351"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import { CARDS, FOES, ITEMS, RULES, cardAction, escalation, inventory, modifiers } from './data.js?v=1797943685'
-import { createRng } from './rng.js?v=1797943685'
+import { CARDS, FOES, ITEMS, RULES, cardAction, escalation, inventory, modifiers } from './data.js?v=1797944351'
+import { createRng } from './rng.js?v=1797944351'
 
 export function timelineLength(event) {
   const lengths = modifiers(event).map(m => m.timelineLength).filter(Boolean)
