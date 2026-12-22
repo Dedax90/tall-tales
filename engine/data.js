@@ -1,9 +1,12 @@
 export const RULES = {
-  maxHp: 30, startingRep: 5, maxRep: 10, startingItems: 4, inventorySize: 5,
+  maxHp: 26, startingRep: 10, maxRep: 10, startingItems: 3, inventorySize: 5,
   timelineLength: 10, maxTurns: 10, handSize: 5, parryWindow: 3,
   roadOffers: 3, bossStep: 7, bossWhat: 'duel', lootOffers: 2, marketOffers: 3,
-  lieCost: 1, retellExtra: 1, honestRep: 1, requestCount: 3, requestRep: 2,
-  repScore: 3, bossScore: 10, requestScore: 2,
+  lieCost: 1, retellExtra: 1, retellLethalExtra: 4, honestRep: 1, requestCount: 3, requestRep: 1,
+  // Score = applause: fame of beaten foes + requests + boasts, plus credibility left.
+  requestApplause: 10, boastApplause: 3, repScore: 2, deadFactor: 0.5,
+  // The tale escalates: later foes hit harder and last longer.
+  escalation: [{ from: 3, dmg: 1, hp: 1.35 }, { from: 5, dmg: 2, hp: 1.7 }],
 }
 
 // Keys are shared by player cards and foe actions. The first effect is the
@@ -19,7 +22,7 @@ export const ACTIONS = {
   shieldBash: action('Shield Bash', 3, { dmg: 2 }),
   blind: action('Blind', 3, { push: 2 }),
   sneezeBomb: action('Sneeze-bomb', 2, { weaken: 2 }),
-  swig: action('Swig', 2, { heal: 3 }),
+  swig: action('Swig', 2, { heal: 2 }),
   dutchCourage: action('Dutch Courage', 1, { next: 3 }),
   shot: action('Shot', 8, { dmg: 6 }),
   reload: action('Reload', 2, { draw: 1 }),
@@ -45,7 +48,7 @@ export const ACTIONS = {
   poke: action('Poke', 1, { dmg: 1, first: 1 }),
   slap: action('Slap', 2, { dmg: 2 }),
   barrel: action('Barrel', 4, { dmg: 4, exhaust: true }),
-  miracle: action('Miracle', 3, { heal: 5, exhaust: true }),
+  miracle: action('Miracle', 3, { heal: 4, exhaust: true }),
   blessing: action('Blessing', 1, { next: 2 }),
   trip: action('Trip', 5, { push: 4 }),
   lasso: action('Lasso', 2, { weaken: 2 }),
@@ -84,7 +87,7 @@ export const EXAGGERATIONS = {
   dragonFriend: boast('My Friend the Dragon', 5, 3, { dmg: 8, push: 2 }, 'My old friend the dragon stopped by for a bite.'),
   charlemagneSword: boast('Sword of Charlemagne', 3, 2, { dmg: 7 }, 'I drew the sword Charlemagne lent me.'),
   thousandArrows: boast('A Thousand Arrows', 2, 2, { dmg: 1, hits: 'remaining' }, 'I loosed a thousand arrows in one breath.'),
-  saintFlorian: boast('Saint Florian Intervenes', 2, 2, { heal: 10 }, 'Saint Florian himself bandaged my wounds.'),
+  saintFlorian: boast('Saint Florian Intervenes', 2, 2, { heal: 6 }, 'Saint Florian himself bandaged my wounds.'),
   neverThere: boast('I Was Never There', 3, 2, { push: 6 }, 'In fact, I was never there.'),
   bearHug: boast('Bear Hug', 4, 2, { dmg: 6, parry: 4 }, 'I gave them a hug that would flatten a bear.'),
   seventeenCousins: boast('Seventeen Cousins', 4, 2, { dmg: 3, hits: 3 }, 'All seventeen of my cousins piled in.'),
@@ -112,11 +115,12 @@ export function cardAction(state, uid) {
   return { ...base, [main]: base[main] + 1 }
 }
 
+const FAME = {goblins: 5, orc: 7, wolves: 4, gnomeGunner: 5, highwayman: 6, drunkFriar: 6, taxCollector: 5, janissaryBand: 8, hauntedArmour: 9, giantGoose: 4, plagueDoctor: 7, dancingBear: 8, werewolf: 8, captain: 20, rivalStoryteller: 20}
 function foe(name, hp, actions, pattern, extra = {}) {
   return { name, hp, tags: ['Foe'], actions, pattern, ...extra }
 }
 
-export const FOES = {
+export const FOES = Object.fromEntries(Object.entries({
   goblins: foe('Goblins', 10, {
     stab: action('Stab', 4, { dmg: 2 }), cover: action('Cover', 3, { parry: 2 }),
   }, [['stab', 'stab'], ['cover', 'stab']]),
@@ -165,7 +169,7 @@ export const FOES = {
   rivalStoryteller: foe('Rival Storyteller', 26, {
     rapier: action('Rapier', 4, { dmg: 3 }), objection: action('Objection!', 5, { replace: 1, trait: 'objection' }),
   }, [['objection', 'rapier'], ['rapier', 'objection']], { boss: true }),
-}
+}).map(([id, f]) => [id, { ...f, fame: FAME[id] }]))
 
 const card = (name, tags, modifiers = {}) => ({ name, tags, modifiers })
 export const CARDS = {
@@ -175,7 +179,7 @@ export const CARDS = {
     ambush: card('Ambush', ['Combat'], { firstTurnAdvance: 2 }),
     brawl: card('Brawl', ['Combat'], { push: 1, lootOffers: 3 }),
     chase: card('Chase', ['Combat'], { survive: 4, enemyBonus: 1 }),
-    rest: card('Rest', ['Rest'], { heal: 8 }),
+    rest: card('Rest', ['Rest'], { heal: 6 }),
     market: card('Market', ['Market']),
   },
   who: Object.fromEntries(Object.entries(FOES).map(([id, foe]) => [
@@ -207,6 +211,10 @@ export const CARDS = {
     battlefield: card('Battlefield', ['Outdoor', 'Harsh'], { lootOffers: 3 }),
     windmill: card('Windmill', ['Indoor'], { timelineLength: 9, push: 1 }),
   },
+}
+
+export function escalation(step = 1) {
+  return RULES.escalation.filter(e => step >= e.from).at(-1) ?? { dmg: 0, hp: 1 }
 }
 
 export function modifiers(event) {

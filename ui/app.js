@@ -1,7 +1,7 @@
 // Tall Tales v2 — UI. Talks only to engine/run.js (+ data for names). Art from img/ (manifest), text fallback.
-import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1797942773'
-import * as R from '../engine/run.js?v=1797942773'
-import { IMG, SLICE, VER } from '../img/manifest.js?v=1797942773'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1797943685'
+import * as R from '../engine/run.js?v=1797943685'
+import { IMG, SLICE, VER } from '../img/manifest.js?v=1797943685'
 
 const app = document.getElementById('app')
 
@@ -108,12 +108,15 @@ function hud() {
   }).join('')
   return `<header class="hud"><div class="cammino">${dots}</div>
     <div class="stats"><span class="stat${T('plaque')}" title="Health">${ic('heart')}${run.hp}</span>
-    <span class="stat${T('plaque')}" title="Reputation: your audience's patience. Lies and boasts spend it, requests and honest wins earn it. At 0 they walk out.">${ic('tankard')}${run.rep}</span></div></header>`
+    <span class="stat${T('plaque')}" title="Credibility: lies, retellings and boasts spend it; honest wins and requests win it back. At 0 nobody believes you.">${ic('tankard')}${run.rep}</span>
+    <span class="stat applauso${T('plaque')}" title="Applause so far: fame of the foes you beat, requests, boasts. Credibility left counts double at the end.">${ic('scroll')}${R.applause(run)}</span></div></header>`
 }
 
 function requestsHtml(compact = false) {
-  return `<div class="richieste${compact ? ' corte' : ''}" title="The tavern wants to hear… (+${RULES.requestRep} Rep each)"><span class="chi-vuole">${ic('tankard')} The tavern wants</span>${run.requests.map(r =>
-    `<span class="richiesta${r.done ? ' fatta' : ''}">${esc(REQUESTS[r.id].name)}</span>`).join('')}</div>`
+  const told = run.requests.filter(r => r.done)
+  const shown = compact ? run.requests : run.requests.filter(r => !r.done)
+  return `<div class="richieste${compact ? ' corte' : ''}" title="Give the tavern what it wants: +${RULES.requestApplause} applause and +${RULES.requestRep} credibility each"><span class="chi-vuole">${ic('tankard')} ${compact ? 'The tavern asked for' : 'The tavern wants'}</span>${shown.map(r =>
+    `<span class="richiesta${r.done ? ' fatta' : ''}">${esc(REQUESTS[r.id].name)}</span>`).join('')}${!compact && told.length ? `<span class="detto" title="${esc(told.map(r => REQUESTS[r.id].name).join(', '))}">${told.length} told</span>` : ''}</div>`
 }
 
 function cardHtml(deck, id, { lieable = false, lied = false, canLie = false, cost = 0 } = {}) {
@@ -123,7 +126,7 @@ function cardHtml(deck, id, { lieable = false, lied = false, canLie = false, cos
   return `<div class="carta ${deck}${lied ? ' mentita' : ''}" title="${esc(tip)}"><span class="mazzo">${deck.toUpperCase()}</span>
     <span class="emb">${pic}</span><b>${esc(c.name)}</b>
     ${MODS[id] ? `<small>${MODS[id]}</small>` : ''}
-    ${lieable ? `<button class="bugia" data-lie="${deck}" ${canLie ? '' : 'disabled'} title="Lie: change the ${deck.toUpperCase()} card (−${cost} Rep)"><span class="gettone">${ic('quill')}</span></button>` : ''}</div>`
+    ${lieable ? `<button class="bugia" data-lie="${deck}" ${canLie ? '' : 'disabled'} title="Lie: change the ${deck.toUpperCase()} card (−${cost} credibility)"><span class="gettone">${ic('quill')}</span></button>` : ''}</div>`
 }
 
 /* ---------- title ---------- */
@@ -138,11 +141,11 @@ function titleScreen() {
 function rulesSheet() {
   return `<div class="velo" id="rules-close"><div class="regole">
     <h2>How to play</h2><ul>
-      <li>${ic('skull')}<span><b>The road:</b> six steps, then the final duel. Each step offers three events made of four cards: <i>what, who, when, where</i>.</span></li>
-      <li>${ic('hourglass')}<span><b>Fights:</b> each turn you draw a hand from your kit. Set each card once on the stick, then press <i>Let it happen</i>.</span></li>
-      <li>${ic('shield')}<span><b>Parry</b> only catches blows landing shortly after it — time it. ${ic('push')} Pushes delay everything the foe has left; pushed past the end, it never happens.</span></li>
-      <li>${ic('quill')}<span><b>Lie</b> to change who, when or where it happened — or, after a bad turn, say <i>“No, wait…”</i> and tell it again. <b>Boast</b> an absurd weapon you “had with you”.</span></li>
-      <li>${ic('tankard')}<span>All of it costs reputation. Earn it back with what the tavern asks for, and with honest wins. At zero the audience walks out.</span></li>
+      <li>${ic('scroll')}<span><b>Win the tavern’s applause.</b> Beaten foes give fame, what the tavern asks for gives a lot more, boasts thrill the crowd. Credibility left counts double at the end.</span></li>
+      <li>${ic('skull')}<span><b>The road:</b> six steps, then the final duel. The tale grows wilder as it goes: later foes are tougher.</span></li>
+      <li>${ic('hourglass')}<span><b>Fights:</b> draw a hand from your kit, set each card once on the stick, then <i>Let it happen</i>. ${ic('shield')} A parry only catches blows landing shortly after it; ${ic('push')} pushed past the end, a move never happens.</span></li>
+      <li>${ic('quill')}<span><b>Lie</b> about who, when or where; say <i>“No, wait…”</i> to tell a bad turn again (once per event); <b>boast</b> an absurd weapon.</span></li>
+      <li>${ic('tankard')}<span>All of it costs <b>credibility</b>. Honest wins and requests win it back. At zero nobody believes you — and a dead storyteller only gets half the applause.</span></li>
     </ul><button class="asse${T('plank')}">Got it</button></div></div>`
 }
 
@@ -165,6 +168,14 @@ function kitTray() {
   }).join('')}</div>`
 }
 
+// Would this offer, if won, fulfil an open request by its cards alone?
+function wanted(ev) {
+  return run.requests.some(r => {
+    const q = REQUESTS[r.id]
+    return !r.done && q.match && Object.entries(q.match).every(([d, id]) => ev[d] === id)
+  })
+}
+
 function sheet(ev, i, boss) {
   const what = CARDS.what[ev.what], combat = what.tags.includes('Combat'), foe = FOES[ev.who]
   const chip = (d, id) => `<span class="${d}" title="${esc(cardOf(d, id).name)}${MODS[id] ? `: ${MODS[id]}` : ''}">${has('carte', id) ? `<img class="${blend('carte', id)}" src="${src('carte', id)}" alt="">` : ''}<b>${esc(cardOf(d, id).name)}</b>${MODS[id] ? `<em>${MODS[id]}</em>` : ''}</span>`
@@ -172,7 +183,8 @@ function sheet(ev, i, boss) {
   return `<button class="foglio${boss ? ' boss' : ''}" data-offer="${i}">
     <div class="vista${dark(ev) ? ' notte-velo' : ''}" style="${bg('luoghi', ev.where)}">
       ${combat ? art('personaggi', ev.who, 'chi', foe.name) : art('carte', ev.what, 'chi', what.name)}
-      ${combat ? `<span class="hp">${ic('heart')}${foe.hp}</span>` : ''}</div>
+      ${combat ? `<span class="hp">${ic('heart')}${foe.hp}</span><span class="fama" title="Fame: applause if you beat it">${ic('scroll')}${foe.fame}</span>` : ''}
+      ${wanted(ev) ? `<span class="voluto">The tavern asked for this!</span>` : ''}</div>
     <div class="testo"><h3>${title}</h3>
       <div class="mods">${combat ? chip('what', ev.what) : ''}${chip('when', ev.when)}${chip('where', ev.where)}</div>
       ${combat && foe.trait ? `<p class="tratto">${esc(TRAITS[foe.trait] ?? '')}</p>` : ''}</div></button>`
@@ -216,7 +228,7 @@ function combatScreen() {
         ${fig('foe', c.foe.id, foeName(c.foe.id), c.foe.hp, c.foe.maxHp, foeExtra)}
       </div></div><div>
       ${cards('solo-largo')}
-      ${retell ? `<button class="ripensa" id="retell" title="Rewind the last turn and tell it differently (−${R.lieCost(run, true)} Rep)">${ic('quill')} “No, wait… that’s not how it went!” <i>−${R.lieCost(run, true)}</i></button>` : ''}
+      ${retell ? `<button class="ripensa" id="retell" title="Rewind the last turn and tell it differently (−${R.lieCost(run, true)} credibility, once per event)">${ic('quill')} “No, wait… that’s not how it went!” <i>−${R.lieCost(run, true)}</i></button>` : ''}
       <div class="compositoio" style="--L:${c.L}" id="linea">
         <div class="righello"><span></span>${Array.from({ length: c.L }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>
         ${lane('Foe', c.foe.id, c.foePlan, c.L, hide, false, c, parryWindows(c))}
@@ -224,7 +236,7 @@ function combatScreen() {
         <span class="libero" title="${free} moments still free"><span class="gettone"><b>${free}</b></span></span>
       </div>
       <div class="mano">${c.hand.map(uid => handCard(c, uid, busy || cardAction(c, uid).tu > free)).join('')}
-        <button class="vanto" id="boast" ${canBoast ? '' : 'disabled'} title="${run.exaggeratedThisTurn ? 'One boast per turn' : 'Boast: claim an absurd weapon you “had with you”'}">${ic('tankard')}<b>Boast!</b></button></div>
+        <button class="vanto" id="boast" ${canBoast ? '' : 'disabled'} title="${run.exaggeratedThisTurn ? 'One boast per turn' : `Boast: claim an absurd weapon you “had with you” — costs credibility, +${RULES.boastApplause} applause if you win`}">${ic('tankard')}<b>Boast!</b></button></div>
       <div class="pile"><span title="Cards left to draw">${ic('scroll')}${c.draw.length}</span><span title="Discarded — shuffled back in when the pile runs out">${c.discard.length} discarded</span>${c.exhausted.length ? `<span title="Used up for this fight">${c.exhausted.length} used up</span>` : ''}</div>
       <button class="nastro${T('ribbon')}" id="done" ${busy ? 'disabled' : ''}>Let it happen</button>
     </div></div>`
@@ -281,13 +293,13 @@ function overlayHtml() {
       <div class="scelte">${opts.map(id => optionCard(overlay.deck, id, `data-lie-pick="${id}"`, cost)).join('')}</div>`
   } else if (overlay.kind === 'retell') {
     const cost = R.lieCost(run, true)
-    body = `<h2>“No, wait… that’s not how it went!”</h2><p>Rewind the last turn and change one card of the story.</p>
+    body = `<h2>“No, wait… that’s not how it went!”</h2><p>Rewind the last turn and change one card of the story. Once per event${run.ending === 'dead' ? ' — and saving your own life is the hardest sell' : ''}.</p>
       ${['who', 'when', 'where'].map(d => {
         const opts = R.lieOptions(run, d)
         return opts.length ? `<h3 class="riga">${d.toUpperCase()}</h3><div class="scelte">${opts.map(id => optionCard(d, id, `data-retell="${d}:${id}"`, cost)).join('')}</div>` : ''
       }).join('')}`
   } else if (overlay.kind === 'boast') {
-    body = `<h2>“…and then I pulled out…”</h2><p>One boast per turn. It goes into your hand for this fight only.</p>
+    body = `<h2>“…and then I pulled out…”</h2><p>One boast per turn, for this fight only. The crowd loves it (+${RULES.boastApplause} applause if you win), but will they believe it?</p>
       <div class="scelte">${R.exaggerateOptions(run).map(id => {
         const a = EXAGGERATIONS[id], cost = R.exaggerateCost(run, id)
         return `<button class="attrezzo opzione esagerata" data-boast="${id}" ${cost > run.rep ? 'aria-disabled="true"' : ''} title="${esc(effText(a))}">${tu(a.tu)}<span class="ico">${art('esagerazioni', id, '', a.name)}</span>
@@ -308,7 +320,7 @@ function itemCard(id, attr, sel = false) {
 function lootScreen() {
   const full = run.items.length >= RULES.inventorySize, dropping = full && pick
   return `<div class="bottino">${dropping ? '' : art('schermate', 'spoils', 'tav')}
-      <div class="intesta"><h2>${dropping ? 'Your kit is full' : 'Spoils of the fight'}</h2><p>${dropping ? 'What do you leave behind?' : 'Take one: its cards join your deck.'}</p></div>
+      <div class="intesta"><h2>${dropping ? 'Your kit is full' : 'Spoils of the fight'}</h2><p>${dropping ? 'What do you leave behind?' : lastNote ? esc(lastNote) : 'Take one: its cards join your deck.'}</p></div>
       <div class="scelte oggetti">${run.loot.map(id => itemCard(id, `data-loot="${id}"`, pick === id)).join('')}</div>
       ${dropping ? `<div class="scelte piccole">${run.items.map((id, i) => itemCard(id, `data-replace="${i}"`)).join('')}</div>` : ''}
       ${retellButton()}
@@ -350,14 +362,13 @@ function endScreen() {
   const title = { win: 'And that’s how I won the final duel!', dead: 'The tale ends badly…', booed: 'The audience walked out.' }[run.ending] ?? 'The end'
   const pic = { win: 'endingWin', dead: 'endingDead', booed: 'endingBooed' }[run.ending] ?? 'endingDead'
   const frame = has('schermate', 'frame') ? ` cornice" style="--cornice:url(${src('schermate', 'frame')})` : ''
-  const done = run.requests.filter(r => r.done).length
   return `<div class="finale">
     <div class="capo">${art('schermate', pic, 'tav')}<h2>${title}</h2></div>
     <div class="lato">
       <div class="pagina${frame}"><div class="racconto">${t.lines.map(l => `<p>${esc(l)}</p>`).join('')}</div></div>
       ${requestsHtml(true)}
       <div class="piede"><div class="cera" title="Score">${t.score}</div>
-        <span class="conto">${ic('heart')}${run.hp} + 3×${ic('tankard')}${run.rep}${run.ending === 'win' ? ` + 10 ${ic('skull')}` : ''}${done ? ` + ${done}×2` : ''}</span>
+        <span class="conto" title="Applause + credibility ×2${run.ending === 'dead' ? ', halved: a dead storyteller' : run.ending === 'booed' ? ': nobody believed you' : ''}">${ic('scroll')}${t.applause} + 2×${ic('tankard')}${run.rep}${run.ending === 'dead' ? ' ÷ 2' : run.ending === 'booed' ? ' — booed!' : ''}</span>
         ${retellButton()}
         <button class="nastro${T('ribbon')}" id="again">Tell another tale</button></div>
     </div></div>`
@@ -409,7 +420,7 @@ app.addEventListener('click', async e => {
     overlay = null
     if (o.dataset.liePick) { act(r => R.lie(r, deck, o.dataset.liePick)); if (run.phase === 'combat') flash('A lie! The story changes…') }
     else if (o.dataset.retell) { const [d, id] = o.dataset.retell.split(':'); pick = null; act(r => R.retell(r, d, id)); if (run.phase === 'combat') flash('“No, wait…” — the turn is told again.') }
-    else if (o.dataset.boast) { if (o.getAttribute('aria-disabled') === 'true') { overlay = { kind }; return flash('Not enough reputation for that one.') } act(r => R.exaggerate(r, o.dataset.boast)) }
+    else if (o.dataset.boast) { if (o.getAttribute('aria-disabled') === 'true') { overlay = { kind }; return flash('Nobody would believe that one.') } act(r => R.exaggerate(r, o.dataset.boast)) }
     else draw()
     return
   }
@@ -453,7 +464,9 @@ async function resolveTurn() {
   const prevPhase = run.phase
   run = res.run
   if (prevPhase === 'combat' && run.phase !== 'combat') {
-    lastNote = { fled: 'The foe ran off before you could finish it. No spoils.' }[run.history.at(-1)?.result] ?? ''
+    const h = run.history.at(-1)
+    lastNote = h?.result === 'fled' ? 'The foe ran off before you could finish it. No spoils, no applause.'
+      : h?.result === 'win' ? `Applause +${h.applause}${h.fulfilled?.length ? ' — the tavern got what it asked for!' : ''}${h.honest ? ' And every word was true.' : ''}` : ''
   }
   draw()
 }

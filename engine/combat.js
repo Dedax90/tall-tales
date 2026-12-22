@@ -1,5 +1,5 @@
-import { CARDS, FOES, ITEMS, RULES, cardAction, inventory, modifiers } from './data.js?v=1797942773'
-import { createRng } from './rng.js?v=1797942773'
+import { CARDS, FOES, ITEMS, RULES, cardAction, escalation, inventory, modifiers } from './data.js?v=1797943685'
+import { createRng } from './rng.js?v=1797943685'
 
 export function timelineLength(event) {
   const lengths = modifiers(event).map(m => m.timelineLength).filter(Boolean)
@@ -11,8 +11,8 @@ function turnRng(combat, stream) {
   return createRng(combat.seed + Math.imul(4 * combat.turn + stream, 0x9e3779b9))
 }
 
-function maxFoeHp(event) {
-  return FOES[event.who].hp + (CARDS.where[event.where].modifiers.foeHp?.[event.who] ?? 0)
+function maxFoeHp(event, tier = { hp: 1 }) {
+  return Math.round(FOES[event.who].hp * tier.hp) + (CARDS.where[event.where].modifiers.foeHp?.[event.who] ?? 0)
 }
 
 function foeActions(combat) {
@@ -65,10 +65,11 @@ function deal(combat, bonus = 0) {
 }
 
 export function startCombat(event, player, seed = 0) {
-  const hp = maxFoeHp(event)
+  const tier = escalation(player.step)
+  const hp = maxFoeHp(event, tier)
   const { cards, deck } = player.deck ? player : inventory(player.items)
   return deal({
-    seed, event: { ...event }, turn: 1, patternStartTurn: 1, L: timelineLength(event),
+    seed, event: { ...event }, tier: { dmg: tier.dmg, hp: tier.hp }, turn: 1, patternStartTurn: 1, L: timelineLength(event),
     foe: { id: event.who, hp, maxHp: hp, weaken: 0, traits: { bonus: 0 } },
     player: { hp: player.hp, rep: player.rep ?? RULES.startingRep, weaken: 0 },
     cards, draw: createRng(seed).shuffle(deck), discard: [], exhausted: [],
@@ -104,7 +105,7 @@ export function removeAction(combat, index) {
 export function swapCard(combat, deck, id) {
   requirePlanning(combat)
   const event = { ...combat.event, [deck]: id }
-  const maxHp = maxFoeHp(event)
+  const maxHp = maxFoeHp(event, combat.tier)
   const hp = Math.ceil(combat.foe.hp * maxHp / combat.foe.maxHp)
   const next = {
     ...combat, event, L: timelineLength(event),
@@ -149,7 +150,7 @@ function attackValue(combat, entry, actor, bonus) {
   if (tags.includes(when.misfire)) return 0
   let value = entry.action.dmg + bonus
   if (fromFoe) {
-    value += actor.traits.bonus + (what.enemyBonus ?? 0)
+    value += actor.traits.bonus + (what.enemyBonus ?? 0) + (combat.tier?.dmg ?? 0)
       + (when.foeDamage?.[foe.id] ?? 0) + (where.foeDamage?.[foe.id] ?? 0)
   }
   for (const tag of tags) value += where.tagDamage?.[tag] ?? 0

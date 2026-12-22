@@ -1,6 +1,6 @@
-import { CARDS, EXAGGERATIONS, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1797942773'
-import { createRng } from './rng.js?v=1797942773'
-import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797942773'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1797943685'
+import { createRng } from './rng.js?v=1797943685'
+import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797943685'
 
 const itemPools = { starter: [], loot: [] }
 for (const [id, item] of Object.entries(ITEMS)) itemPools[item.pool].push(id)
@@ -142,17 +142,17 @@ function finish(run, ending) {
 function rewindPoint(run) {
   const { combat, changes, turnStart } = run.current
   return {
-    combat: combat.snapshot, changes: changes.slice(0, turnStart),
+    combat: combat.snapshot, changes: changes.slice(0, turnStart), retold: !!run.current.retold,
     step: run.step, requests: run.requests, historyLength: run.history.length,
   }
 }
 
 function restore(run) {
-  const { combat, changes, step, requests, historyLength } = run.rewind
+  const { combat, changes, step, requests, historyLength, retold } = run.rewind
   return withCombat({
     ...run, phase: 'combat', step, requests, ending: null, offers: null, loot: null,
     history: run.history.slice(0, historyLength), exaggeratedThisTurn: false,
-    current: { changes, lies: changes.filter(c => c.deck), turnStart: changes.length },
+    current: { changes, lies: changes.filter(c => c.deck), turnStart: changes.length, retold },
   }, checkpoint(combat))
 }
 
@@ -161,11 +161,12 @@ export function lieCost(run, rewind = run.phase !== 'combat') {
   const [, when, where] = modifiers(state.combat.event)
   const count = state.changes.filter(change => change.deck).length
   return (RULES.lieCost + count + (when.lieExtra ?? 0)) * (where.lieMultiplier ?? 1)
-    + (rewind ? RULES.retellExtra : 0)
+    + (rewind ? RULES.retellExtra + (run.ending === 'dead' ? RULES.retellLethalExtra : 0) : 0)
 }
 
+// "No, wait…" — once per event, dearer when it saves your life.
 export function canRetell(run) {
-  return !!run.rewind && run.rewind.combat.player.rep >= lieCost(run, true)
+  return !!run.rewind && !run.rewind.retold && run.rewind.combat.player.rep >= lieCost(run, true)
 }
 
 export function lieOptions(run, deck) {
@@ -200,7 +201,7 @@ function rewrite(run, deck, id, rewind) {
   const change = { deck, from: event[deck], to: id, retell: rewind, turn: combat.turn }
   const next = spend(state, swapCard(combat, deck, id), change, cost)
   if (rewind && next.phase === 'combat') {
-    // A second retelling of this turn must still pay the rising price.
+    next.current.retold = true
     next.current.turnStart = next.current.changes.length
     next.current.combat = checkpoint(next.current.combat)
   }
@@ -243,7 +244,7 @@ function victory(run) {
   const honest = !changes.length
   const used = new Set(combat.log.filter(e => e.card && !e.cancelled).map(e => run.cards[e.card].id))
   const fulfilled = []
-  const requests = run.requests.map(request => {
+  let requests = run.requests.map(request => {
     if (request.done) return request
     const { match = {}, use, honest: needsHonesty, turns } = REQUESTS[request.id]
     if (Object.entries(match).some(([deck, id]) => event[deck] !== id)
@@ -251,10 +252,17 @@ function victory(run) {
     fulfilled.push(request.id)
     return { ...request, done: true }
   })
-  const reward = RULES.requestRep * (where.requestMultiplier ?? 1) + (when.requestExtra ?? 0)
+  // The tavern keeps asking: every fulfilled request is replaced by a new one.
+  if (fulfilled.length) {
+    const fresh = stepRng(run, 3).shuffle(Object.keys(REQUESTS).filter(id => !requests.some(r => r.id === id)))
+    requests = [...requests, ...fresh.slice(0, fulfilled.length).map(id => ({ id, done: false }))]
+  }
+  const boasts = changes.filter(change => change.exaggeration).length
+  const perRequest = RULES.requestApplause * (where.requestMultiplier ?? 1) + 5 * (when.requestExtra ?? 0)
+  const applause = FOES[event.who].fame + fulfilled.length * perRequest + boasts * RULES.boastApplause
   const rep = Math.min(RULES.maxRep, run.rep + (what.winRep ?? 0) + (where.winRep ?? 0)
-    + (honest ? when.honestRep ?? RULES.honestRep : 0) + fulfilled.length * reward)
-  const next = record({ ...run, rep, requests }, 'win', { honest, fulfilled, turns: combat.turn })
+    + (honest ? when.honestRep ?? RULES.honestRep : 0) + fulfilled.length * RULES.requestRep)
+  const next = record({ ...run, rep, requests }, 'win', { honest, fulfilled, turns: combat.turn, applause })
   if (CARDS.who[event.who].boss) return finish(next, 'win')
   const loot = itemOffers(run, what.lootOffers ?? where.lootOffers ?? RULES.lootOffers)
   return { ...next, phase: 'loot', loot }
@@ -300,8 +308,13 @@ function narrate(entry) {
   return line
 }
 
+// Applause earned so far: fame of the foes you beat, requests and boasts.
+export function applause(run) {
+  return run.history.reduce((sum, entry) => sum + (entry.applause ?? 0), 0)
+}
+
 export function tale(run) {
-  const score = run.hp + RULES.repScore * run.rep + RULES.bossScore * Number(run.ending === 'win')
-    + RULES.requestScore * run.requests.filter(request => request.done).length
-  return { lines: run.history.map(narrate), score }
+  const base = applause(run) + RULES.repScore * run.rep
+  const score = run.ending === 'booed' ? 0 : run.ending === 'dead' ? Math.floor(base * RULES.deadFactor) : base
+  return { lines: run.history.map(narrate), score, applause: applause(run) }
 }
