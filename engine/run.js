@@ -1,6 +1,6 @@
-import { CARDS, ITEMS, RULES } from './data.js'
-import { createRng } from './rng.js'
-import { startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js'
+import { CARDS, ITEMS, RULES } from './data.js?v=1797939208'
+import { createRng } from './rng.js?v=1797939208'
+import { startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797939208'
 
 const itemPools = { starter: [], loot: [] }
 for (const [id, item] of Object.entries(ITEMS)) itemPools[item.pool].push(id)
