@@ -61,7 +61,7 @@ function hud() {
     const cls = [n < step || (over && run.ending === 'win') ? 'ok' : '', n === step && !over ? 'qui' : '', boss ? 'boss' : ''].join(' ')
     return `${i ? '<span></span>' : ''}<b class="${cls}" title="${boss ? 'The Captain' : `Step ${n}`}">${boss ? ic('skull') : n}</b>`
   }).join('')
-  return `<header class="hud"><h1>Tall Tales</h1><div class="cammino">${dots}</div>
+  return `<header class="hud"><h1>${has('schermate', 'logo') ? `<img src="${src('schermate', 'logo')}" alt="Tall Tales">` : 'Tall Tales'}</h1><div class="cammino">${dots}</div>
     <div class="stats"><span class="stat${T('plaque')}" title="Health">${ic('heart')}${run.hp}</span>
     <span class="stat${T('plaque')}" title="Reputation: your audience's patience. Each lie costs 1; at 0 they walk out.">${ic('tankard')}${run.rep}</span></div></header>`
 }
@@ -90,7 +90,7 @@ function cardHtml(deck, id, { lieable = false, lied = false, canLie = false } = 
 function titleScreen() {
   return `<div class="frontespizio">
     <div class="tavola" style="${bg('schermate', 'title')}">${has('schermate', 'title') ? '' : EMOJI.title}
-      <h1>Tall Tales</h1><p>a Landsknecht’s mostly true story</p></div>
+      <h1>${has('schermate', 'logo') ? `<img src="${src('schermate', 'logo')}" alt="Tall Tales">` : 'Tall Tales'}</h1><p>a Landsknecht’s mostly true story</p></div>
     <button class="nastro${T('ribbon')}" id="new">Tell a tale</button>
     <button class="regole-btn" id="rules">${ic('scroll')} How to play</button></div>`
 }
