@@ -43,7 +43,7 @@ img{display:block;-webkit-user-drag:none}
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   box-shadow:0 0 0 1px #0007,0 24px 70px #000d;overflow:hidden}
 @media (min-width:760px){#app{height:calc(100dvh - 28px);margin-top:14px}}
-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--pad);padding:var(--pad) calc(var(--pad) + 2px) calc(var(--pad) + 4px)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--pad);padding:var(--pad) calc(var(--pad) + 2px) calc(var(--pad) + 4px + env(safe-area-inset-bottom))}
 
 /* printed double rule, used for every framed box without art */
 .filetto{border:3px double var(--ink)}
@@ -120,6 +120,7 @@ html.has-panel .regole{border:22px solid transparent;border-image:var(--ui-panel
 
 /* ---------- cards (what / who / when / where) ---------- */
 .carte{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.carte .carta:has(.bugia:not(:disabled)){padding-bottom:16px}
 .carta{position:relative;border:3px double var(--ink);background:#fffaf0dd;padding:4px 3px 6px;display:grid;justify-items:center;align-content:start;text-align:center;min-width:0;box-shadow:var(--ombra)}
 html.has-cardframe .carta{border:10px solid transparent;border-image:var(--ui-cardframe) 80 / 10px stretch;background:#fffaf0 padding-box;padding:0 1px 2px}
 .carta .mazzo{font-family:var(--sc);font-size:11px;letter-spacing:.08em;color:var(--c);line-height:1.1;border-bottom:1px solid var(--c);padding:0 4px}
@@ -128,16 +129,16 @@ html.has-cardframe .carta{border:10px solid transparent;border-image:var(--ui-ca
 .carta b{font-family:var(--sc);font-size:14px;line-height:1.05;font-weight:400}
 .carta small{font-size:11.5px;line-height:1.1;color:var(--ink2);font-style:italic}
 .carta.what{--c:var(--what)}.carta.who{--c:var(--who)}.carta.when{--c:var(--when)}.carta.where{--c:var(--where)}
-.bugia{position:absolute;bottom:-12px;right:-12px;padding:0;border:0;background:none;width:34px;height:34px;transition:transform .15s,filter .15s;z-index:2}
+.bugia{position:absolute;bottom:-17px;left:50%;margin-left:-17px;padding:0;border:0;background:none;width:34px;height:34px;transition:transform .15s,filter .15s;z-index:2}
 .bugia .gettone{width:34px;height:34px}
 .bugia .ic{width:22px;height:22px;filter:drop-shadow(0 0 1px #fff)}
 .bugia:hover:not(:disabled){transform:rotate(-16deg) scale(1.12)}
-.bugia:disabled{filter:grayscale(1) opacity(.3);cursor:default}
+.bugia:disabled{display:none}
 .carta.mentita{background-color:#f6d9cf}
-.carta.mentita::after{content:'Lie';position:absolute;bottom:2px;right:-4px;transform:rotate(-14deg);border:2px solid var(--red);color:var(--red);background:#fffc;font-family:var(--sc);font-size:14px;padding:0 5px;line-height:1.2;box-shadow:0 0 0 1px #fffc}
+.carta.mentita::after{content:'Lie';position:absolute;top:30%;right:-6px;transform:rotate(-14deg);border:2px solid var(--red);color:var(--red);background:#fffc;font-family:var(--sc);font-size:14px;padding:0 5px;line-height:1.2;box-shadow:0 0 0 1px #fffc}
 
 /* ---------- road ---------- */
-.fogli{flex:1;min-height:0;display:grid;gap:calc(var(--pad) + 2px);grid-template-rows:repeat(var(--n),minmax(0,1fr))}
+.fogli{flex:1;min-height:0;display:grid;gap:calc(var(--pad) + 2px);grid-template-rows:repeat(var(--n),minmax(min-content,1fr));overflow-y:auto;scrollbar-width:none;padding:2px 2px 6px;margin:-2px -2px -6px}
 .fogli.uno{grid-template-rows:minmax(0,1fr)}
 .foglio{all:unset;box-sizing:border-box;cursor:pointer;min-height:0;display:grid;grid-template-columns:44% 1fr;background:#fffaf0;border:3px double var(--ink);box-shadow:var(--ombra);transition:transform .15s,box-shadow .15s;overflow:hidden}
 html.has-panel .foglio{border:14px solid transparent;border-image:var(--ui-panel) 110 / 14px stretch;background:#fffaf0 padding-box}
@@ -154,7 +155,7 @@ html.has-panel .foglio{border:14px solid transparent;border-image:var(--ui-panel
 .mods b{font-family:var(--sc);font-weight:400;color:var(--c)}
 .mods em{color:var(--ink2)}
 @media (min-width:900px){.mods em::before{content:' — '}}
-@media (max-width:899px){.mods span{flex-wrap:wrap;row-gap:0}.mods em{flex-basis:100%;padding-left:31px;font-size:12.5px;margin-top:-3px}}
+@media (max-width:899px){.mods{gap:1px}.mods span{flex-wrap:wrap;row-gap:0;font-size:13.5px}.mods img{width:22px;height:22px}.mods em{flex-basis:100%;padding-left:27px;font-size:12.5px;margin-top:-4px}.foglio .testo{padding:6px 8px;gap:4px}.foglio{grid-template-columns:40% 1fr}}
 .mods .what{--c:var(--what)}.mods .when{--c:var(--when)}.mods .where{--c:var(--where)}
 .foglio.boss .vista{box-shadow:inset 0 0 0 1px var(--ink),inset 0 0 40px #a8281c55}
 .notte-velo::after{content:'';position:absolute;inset:0;background:#1b2350;mix-blend-mode:multiply;opacity:.7;pointer-events:none;z-index:1}
@@ -190,9 +191,10 @@ html.has-table .vassoio{background:var(--ui-table) center 30%/cover}
 .targa{flex:none;display:grid;gap:3px;justify-items:center;width:min(100%,190px);margin-top:-10px;position:relative;padding:4px 10px 6px;background:var(--paper);border:3px double var(--ink);box-shadow:var(--ombra)}
 .targa b{font-family:var(--sc);font-size:16px;font-weight:400;line-height:1}
 .vita{width:100%;height:14px;position:relative;background:#2a1d12;border:1.5px solid var(--ink);box-shadow:inset 0 2px 3px #000a}
-html.has-barframe .vita{height:18px;border:0;background:var(--ui-barframe) center/100% 100% no-repeat;padding:4px 9px}
-.vita i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#d8513f,#a8281c 55%,#7d1a12);box-shadow:inset 0 1px 0 #ffffff55;transition:width .35s}
-html.has-barframe .vita i{left:9px;top:4px;bottom:4px}
+html.has-barframe .vita{height:19px;border:0;background:var(--ui-barframe) center/100% 100% no-repeat;box-shadow:none}
+.vita .slot{position:absolute;inset:0;overflow:hidden}
+html.has-barframe .vita .slot{inset:16% 5% 18% 4.7%}
+.vita .slot i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#d8513f,#a8281c 55%,#7d1a12);box-shadow:inset 0 1px 0 #ffffff55;transition:width .35s}
 .vita span{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--sc);font-size:12px;color:#fff3dc;text-shadow:0 0 2px #000,0 0 3px #000;line-height:1}
 .scudo{position:absolute;top:-22px;right:-16px;width:40px;height:40px;display:grid;place-items:center;z-index:1}
 .scudo .ic{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 2px 1px #0007)}
@@ -255,6 +257,31 @@ button.attrezzo:active:not([aria-disabled=true]){transform:translateY(1px)}
 .solo-largo{display:none}
 @media (min-width:900px){.solo-stretto{display:none}.solo-largo{display:grid}.solo-largo .carta .emb{width:62px;height:62px}.solo-largo .carta b{font-size:16px}.solo-largo .carta small{font-size:13px}}
 
+/* ---------- phones: the scene gets the room ---------- */
+@media (max-width:899px){
+  .hud{padding:5px 10px 6px;row-gap:4px}
+  .hud h1{font-size:21px}
+  .stat{font-size:17px}
+  html.has-plaque .stat{padding:4px 14px 4px 11px;min-width:70px}
+  .stat .ic{width:20px;height:20px}
+  .cammino b{width:22px;height:22px;font-size:12px}.cammino b.boss{width:28px;height:28px}.cammino b.boss .ic{width:20px;height:20px}
+  main{gap:7px;padding-top:7px}
+  .duello,.duello>div{gap:7px}
+  .carte{gap:5px}
+  .carta .emb{width:clamp(26px,4.8dvh,46px);height:clamp(26px,4.8dvh,46px);margin:0}
+  .carta b{font-size:min(12.5px,3.3vw)}.carta small{font-size:10.5px}.carta .mazzo{font-size:10px}
+  .scena{min-height:190px}
+  .fig{top:30px}
+  .targa{padding:2px 6px 4px}.targa b{font-size:14px}
+  .compositoio{padding:8px 7.5% 7px 6%}
+  .compositoio .cella,.tipo{height:clamp(30px,4.4dvh,44px)}
+  .compositoio .corsia>b img{width:22px;height:22px}
+  .cassa{gap:7px;margin-top:6px}
+  .attrezzo .ico{width:clamp(28px,4.8dvh,54px);height:clamp(28px,4.8dvh,54px)}
+  .attrezzo b{font-size:12.5px;white-space:normal;line-height:1;overflow:visible}.attrezzo .eff{font-size:14px}
+  .attrezzo>.gettone{width:26px;height:26px;font-size:14px;top:-10px;left:-10px}
+  .nastro{height:50px;font-size:21px}
+}
 /* ---------- spoils ---------- */
 .bottino{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--pad) + 4px);text-align:center}
 .bottino .tav{height:min(28dvh,260px);aspect-ratio:1;object-fit:contain;font-size:100px;display:grid;place-items:center;filter:drop-shadow(0 6px 6px #0004)}

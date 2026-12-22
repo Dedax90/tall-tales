@@ -130,7 +130,7 @@ function sheet(ev, i, boss) {
 /* ---------- combat ---------- */
 function hpBar(hp, max) {
   const pct = Math.max(0, Math.min(100, hp / max * 100))
-  return `<div class="vita"><i style="width:${pct}%"></i><span>${hp}/${max}</span></div>`
+  return `<div class="vita"><div class="slot"><i style="width:${pct}%"></i></div><span>${hp}/${max}</span></div>`
 }
 
 function combatScreen() {
