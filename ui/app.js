@@ -1,7 +1,7 @@
 // Tall Tales — prototype UI. Talks only to engine/run.js (+ data for names). Art from img/ (manifest), text fallback.
 import { CARDS, FOES, ITEMS, RULES } from '../engine/data.js'
 import * as R from '../engine/run.js'
-import { IMG } from '../img/manifest.js'
+import { IMG, SLICE } from '../img/manifest.js'
 
 const app = document.getElementById('app')
 
@@ -25,6 +25,7 @@ const art = (dir, id, cls = '') => has(dir, id)
 const bg = (dir, id) => has(dir, id) ? `background-image:url(${src(dir, id)})` : ''
 const ic = (id, cls = '') => has('icone', id) ? `<img class="ic ${cls}" src="${src('icone', id)}" alt="">` : `<i class="ic-t ${cls}">${GLYPH[id] ?? ''}</i>`
 
+const T = id => SLICE?.[id] ? ' tre' : ''
 const DECKS = ['what', 'who', 'when', 'where']
 const MODS = {
   fight: 'Flees after 6 turns', duel: '+1 Rep if you win', ambush: 'Foe strikes first',
@@ -61,8 +62,8 @@ function hud() {
     return `${i ? '<span></span>' : ''}<b class="${cls}" title="${boss ? 'The Captain' : `Step ${n}`}">${boss ? ic('skull') : n}</b>`
   }).join('')
   return `<header class="hud"><h1>Tall Tales</h1><div class="cammino">${dots}</div>
-    <div class="stats"><span class="stat" title="Health">${ic('heart')}${run.hp}</span>
-    <span class="stat" title="Reputation: your audience's patience. Each lie costs 1; at 0 they walk out.">${ic('tankard')}${run.rep}</span></div></header>`
+    <div class="stats"><span class="stat${T('plaque')}" title="Health">${ic('heart')}${run.hp}</span>
+    <span class="stat${T('plaque')}" title="Reputation: your audience's patience. Each lie costs 1; at 0 they walk out.">${ic('tankard')}${run.rep}</span></div></header>`
 }
 
 function eff(a, sep = '') {
@@ -90,7 +91,7 @@ function titleScreen() {
   return `<div class="frontespizio">
     <div class="tavola" style="${bg('schermate', 'title')}">${has('schermate', 'title') ? '' : EMOJI.title}
       <h1>Tall Tales</h1><p>a Landsknecht’s mostly true story</p></div>
-    <button class="nastro" id="new">Tell a tale</button>
+    <button class="nastro${T('ribbon')}" id="new">Tell a tale</button>
     <button class="regole-btn" id="rules">${ic('scroll')} How to play</button></div>`
 }
 
@@ -101,7 +102,7 @@ function rulesSheet() {
       <li>${ic('hourglass')}<span><b>Fights:</b> you see what the foe will do and when. Set your moves on the composing stick, then press <i>Let it happen</i>.</span></li>
       <li>${ic('shield')}<span>At the same moment: blocks first, then ${ic('push')} pushes (they delay everything the other side has left), then ${ic('sword')} attacks.</span></li>
       <li>${ic('quill')}<span><b>Lie</b> once per event to change who, when or where it happened. It costs ${ic('tankard')} reputation: at zero the audience walks out.</span></li>
-    </ul><button class="asse">Got it</button></div></div>`
+    </ul><button class="asse${T('plank')}">Got it</button></div></div>`
 }
 
 /* ---------- road ---------- */
@@ -130,7 +131,7 @@ function sheet(ev, i, boss) {
 /* ---------- combat ---------- */
 function hpBar(hp, max) {
   const pct = Math.max(0, Math.min(100, hp / max * 100))
-  return `<div class="vita"><div class="slot"><i style="width:${pct}%"></i></div><span>${hp}/${max}</span></div>`
+  return `<div class="vita${T('barframe')}"><div class="slot"><i style="width:${pct}%"></i></div><span>${hp}/${max}</span></div>`
 }
 
 function combatScreen() {
@@ -145,7 +146,7 @@ function combatScreen() {
   return `${cards('solo-stretto')}
     <div class="duello"><div>
       <div class="scena${hide ? ' notte-velo' : ''}" id="scena" style="${bg('luoghi', ev.where)}">
-        <span class="turno">Turn ${c.turn} of ${limit}</span>
+        <span class="turno${T('scroll')}">Turn ${c.turn} of ${limit}</span>
         ${fig('player', 'hero', 'You', c.player.hp, run.maxHp, c.player.block)}
         ${fig('foe', c.foe.id, FOES[c.foe.id]?.name ?? c.foe.id, c.foe.hp, c.foe.maxHp, c.foe.block)}
       </div></div><div>
@@ -157,7 +158,7 @@ function combatScreen() {
         <span class="libero" title="${free} time units still free"><span class="gettone"><b>${free}</b></span></span>
       </div>
       <div class="cassa">${run.items.map(id => itemBtn(id, busy || ITEMS[id].action.tu > free)).join('')}</div>
-      <button class="nastro" id="done" ${busy ? 'disabled' : ''}>Let it happen</button>
+      <button class="nastro${T('ribbon')}" id="done" ${busy ? 'disabled' : ''}>Let it happen</button>
     </div></div>`
 }
 
@@ -178,7 +179,9 @@ function lane(label, faceId, plan, L, hidden, mine) {
     if (p.t > L) return ''
     const pic = mine && p.itemId && has('oggetti', p.itemId) ? `<img src="${src('oggetti', p.itemId)}" alt="">` : ''
     const body = hidden ? ic('mask') : `${pic || `<span class="n">${esc(a.name)}</span>`}<span class="v">${eff(a)}</span>`
-    return `<div class="tipo ${mine ? 'mio' : 'suo'}${hidden ? ' hidden' : ''}" ${mine ? `data-unplace="${i}"` : ''} data-t="${p.t}" data-lane="${label}" data-name="${esc(a.name)}"
+    const short = Math.min(p.t, L) - startCol + 1 <= 2 ? ' corto' : ''
+    const info = hidden ? 'Something happens here — it is too dark to see.' : `${a.name}: ${effText(a)} (at ${p.t})`
+    return `<div class="tipo ${mine ? 'mio' : 'suo'}${hidden ? ' hidden' : ''}${short}" ${mine ? `data-unplace="${i}"` : `data-info="${esc(info)}"`} data-t="${p.t}" data-lane="${label}" data-name="${esc(a.name)}"
       style="grid-column:${startCol + 1}/${p.t + 2};grid-row:1" title="${hidden ? 'Something happens here — it is too dark to see' : `${esc(a.name)}: ${effText(a)}`} (at ${p.t})${mine ? ' — tap to remove' : ''}">${body}</div>`
   }).join('')
   return `<div class="corsia"><b style="grid-row:1;grid-column:1" title="${label}">${face}</b>
@@ -194,7 +197,7 @@ function lootScreen() {
       <div class="intesta" style="justify-content:center"><h2>${dropping ? 'Your kit is full' : 'Spoils of the fight'}</h2><p>${dropping ? 'What do you leave behind?' : 'Take one.'}</p></div>
       <div class="scelte">${run.loot.map(id => card(id, `data-loot="${id}"`)).join('')}</div>
       ${dropping ? `<div class="scelte piccole">${run.items.map((id, i) => card(id, `data-replace="${i}"`)).join('')}</div>` : ''}
-      <button class="asse" data-loot-skip>Leave it</button></div>`
+      <button class="asse${T('plank')}" data-loot-skip>Leave it</button></div>`
 }
 
 /* ---------- the tale ---------- */
@@ -210,7 +213,7 @@ function endScreen() {
       <div class="pagina${frame}" title="The tale as you told it. Red words are lies — hover them to see the truth."><div class="racconto">${run.history.map((h, i) => `<p>${narrate(h, i)}</p>`).join('')}</div></div>
       <div class="piede"><div class="cera" title="Score">${t.score}</div>
         <span class="conto">${ic('heart')}${run.hp} + 3×${ic('tankard')}${run.rep}${run.ending === 'win' ? ` + 10 ${ic('skull')}` : ''}</span>
-        <button class="nastro" id="again">Tell another tale</button></div>
+        <button class="nastro${T('ribbon')}" id="again">Tell another tale</button></div>
     </div></div>`
 }
 
@@ -241,13 +244,20 @@ function skin() {
   const piece = (id, url) => { root.classList.add(`has-${id}`); root.style.setProperty(`--ui-${id}`, `url(${url})`) }
   for (const id of Object.keys(IMG.ui ?? {})) piece(id, src('ui', id))
   if (has('schermate', 'wood')) piece('wood', src('schermate', 'wood'))
+  // 3-slice pieces: caps keep their aspect, the middle tile repeats — nothing is stretched
+  for (const [id, a] of Object.entries(SLICE ?? {})) {
+    root.classList.add(`has-s-${id}`)
+    for (const k of ['l', 'm', 'r']) root.style.setProperty(`--s-${id}-${k}`, `url(img/slice/${id}-${k}.webp)`)
+    root.style.setProperty(`--s-${id}-al`, a.l)
+    root.style.setProperty(`--s-${id}-ar`, a.r)
+  }
 }
 
 function draw() {
   if (screen === 'title') app.innerHTML = `<main>${titleScreen()}</main>`
   else app.innerHTML = hud() + `<main>${{ road, combat: combatScreen, loot: lootScreen }[run.phase]?.() ?? endScreen()}</main>`
   if (rules) app.insertAdjacentHTML('beforeend', rulesSheet())
-  app.insertAdjacentHTML('beforeend', '<div class="avviso" id="avviso"></div>')
+  app.insertAdjacentHTML('beforeend', `<div class="avviso${T('scroll')}" id="avviso"></div>`)
 }
 
 /* ---------- actions ---------- */
@@ -266,6 +276,8 @@ function flash(m) {
 
 app.addEventListener('click', async e => {
   if (rules) { if (e.target.closest('.asse') || e.target.id === 'rules-close') { rules = false; draw() } return }
+  const info = e.target.closest('[data-info]')
+  if (info && !busy) return flash(info.dataset.info)
   const t = e.target.closest('button,[data-unplace]')
   if (!t || busy) return
   if (t.id === 'new' || t.id === 'again') return start()
@@ -273,7 +285,7 @@ app.addEventListener('click', async e => {
   if (t.dataset.offer) {
     const before = run.hp, ev = run.offers[+t.dataset.offer]
     act(r => R.chooseOffer(r, +t.dataset.offer))
-    if (ev.what === 'rest' && run.phase === 'road') { lastNote = `You rested and healed ${run.hp - before} HP.`; draw() }
+    if (ev.what === 'rest' && run.phase === 'road') { lastNote = run.hp > before ? `You rested and healed ${run.hp - before} HP.` : 'You rested. You were already in fine shape.'; draw() }
   } else if (t.dataset.place) {
     if (t.getAttribute('aria-disabled') === 'true') return flash('Not enough room left on the composing stick.')
     act(r => R.place(r, t.dataset.place))
