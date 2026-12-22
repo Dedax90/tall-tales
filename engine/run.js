@@ -1,37 +1,37 @@
-import { CARDS, ITEMS, RULES } from './data.js?v=1797939362'
-import { createRng } from './rng.js?v=1797939362'
-import { startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797939362'
+import { CARDS, EXAGGERATIONS, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1797942773'
+import { createRng } from './rng.js?v=1797942773'
+import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797942773'
 
 const itemPools = { starter: [], loot: [] }
 for (const [id, item] of Object.entries(ITEMS)) itemPools[item.pool].push(id)
-
 const roadFoes = Object.keys(CARDS.who).filter(id => !CARDS.who[id].boss)
-const boss = Object.keys(CARDS.who).find(id => CARDS.who[id].boss)
+const bosses = Object.keys(CARDS.who).filter(id => CARDS.who[id].boss)
+const lieDecks = ['who', 'when', 'where']
 
 function stepRng(run, stream) {
-  return createRng(run.seed + Math.imul(run.step * 4 + stream, 0x9e3779b9))
+  return createRng(run.seed + Math.imul(run.step * 256 + stream, 0x9e3779b9))
 }
 
 function road(run, step) {
   const rng = stepRng({ ...run, step }, 0)
-  const bossStep = step === RULES.bossStep
-  const offers = Array.from({ length: bossStep ? 1 : RULES.roadOffers }, () => {
-    const what = bossStep ? 'duel' : rng.pick(Object.keys(CARDS.what))
+  const boss = step === RULES.bossStep
+  const offers = Array.from({ length: boss ? 1 : RULES.roadOffers }, () => {
+    const what = boss ? RULES.bossWhat : rng.pick(Object.keys(CARDS.what))
     return {
-      what,
-      who: bossStep ? boss : CARDS.what[what].tags.includes('Rest') ? null : rng.pick(roadFoes),
-      when: rng.pick(Object.keys(CARDS.when)),
-      where: rng.pick(Object.keys(CARDS.where)),
+      what, who: CARDS.what[what].tags.includes('Combat') ? rng.pick(boss ? bosses : roadFoes) : null,
+      when: rng.pick(Object.keys(CARDS.when)), where: rng.pick(Object.keys(CARDS.where)),
     }
   })
-  return { ...run, step, phase: 'road', offers, current: null, loot: null }
+  return { ...run, step, phase: 'road', offers, current: null, loot: null, rewind: null, exaggeratedThisTurn: false }
 }
 
 export function newRun(seed) {
-  const items = createRng(seed).shuffle(itemPools.starter).slice(0, RULES.startingItems)
+  const rng = createRng(seed)
+  const items = rng.shuffle(itemPools.starter).slice(0, RULES.startingItems)
+  const requests = rng.shuffle(Object.keys(REQUESTS)).slice(0, RULES.requestCount).map(id => ({ id, done: false }))
   return road({
     seed, hp: RULES.maxHp, maxHp: RULES.maxHp, rep: RULES.startingRep,
-    items, history: [], ending: null,
+    ...inventory(items), requests, history: [], ending: null,
   }, 1)
 }
 
@@ -39,37 +39,93 @@ function requirePhase(run, phase) {
   if (run.phase !== phase) throw new Error(`Action requires the ${phase} phase`)
 }
 
-function record(run, event, lies, result) {
-  const entry = { step: run.step, event, lies, result, hpAfter: run.hp }
-  return { ...run, current: null, history: [...run.history, entry] }
+function record(run, result, detail = {}) {
+  const { event, changes = [] } = run.current
+  const entry = {
+    step: run.step, event, changes, lies: changes.filter(change => change.deck),
+    result, hpAfter: run.hp, ...detail,
+  }
+  const cards = Object.fromEntries(run.deck.map(uid => [uid, run.cards[uid]]))
+  return { ...run, cards, current: null, history: [...run.history, entry], exaggeratedThisTurn: false }
+}
+
+function itemOffers(run, count) {
+  return stepRng(run, 2).shuffle(itemPools.loot.filter(id => !run.items.includes(id))).slice(0, count)
 }
 
 export function chooseOffer(run, i) {
   requirePhase(run, 'road')
   const event = run.offers[i]
   if (!Number.isInteger(i) || !event) throw new Error('Invalid offer index')
-
-  const { tags, modifiers } = CARDS.what[event.what]
-  if (tags.includes('Rest')) {
-    const cozy = CARDS.where[event.where].tags.includes('Cozy')
-    const dark = CARDS.when[event.when].tags.includes('Dark')
-    const healing = Math.max(modifiers.minHeal, modifiers.heal
-      + Number(cozy) * modifiers.cozyHeal + Number(dark) * modifiers.darkHeal)
-    const rested = { ...run, hp: Math.min(run.maxHp, run.hp + healing) }
-    return road(record(rested, event, [], 'rest'), run.step + 1)
-  }
+  const next = { ...run, offers: null, rewind: null, current: { event } }
+  const { tags } = CARDS.what[event.what]
+  if (tags.includes('Rest')) return { ...next, phase: 'rest' }
+  if (tags.includes('Market')) return { ...next, phase: 'market', offers: itemOffers(run, RULES.marketOffers) }
 
   const combat = startCombat(event, run, stepRng(run, 1).int(0, 0xffffffff))
-  return { ...run, phase: 'combat', offers: null, current: { event, combat, lied: false, lies: [] } }
+  return {
+    ...next, phase: 'combat',
+    current: { event, combat, changes: [], lies: [], turnStart: 0 },
+  }
+}
+
+export function rest(run, choice) {
+  requirePhase(run, 'rest')
+  let next = run
+  let detail
+  if (choice === 'heal') {
+    const [what, when, where] = modifiers(run.current.event)
+    const heal = what.heal + (when.restHeal ?? 0) + (where.restHeal ?? 0)
+    next = { ...run, hp: Math.min(run.maxHp, run.hp + heal) }
+    detail = { healed: next.hp - run.hp }
+  } else {
+    const uid = choice?.sharpen
+    if (!run.deck.includes(uid)) throw new Error('Choose a card in the deck')
+    if (run.cards[uid].sharpened) throw new Error('Card already sharpened')
+    const upgrade = choice.mode ?? 'value'
+    if (!['value', 'tu'].includes(upgrade)) throw new Error('Invalid sharpen mode')
+    const card = { ...run.cards[uid], sharpened: upgrade }
+    next = { ...run, cards: { ...run.cards, [uid]: card } }
+    detail = { sharpen: uid, item: card.item, upgrade }
+  }
+  return road(record(next, 'rest', detail), run.step + 1)
+}
+
+function equip(run, item, index) {
+  const items = [...run.items]
+  items[index] = item
+  return { ...run, ...inventory(items, run.cards, index) }
+}
+
+export function market(run, giveItem, takeItem) {
+  requirePhase(run, 'market')
+  const slot = run.items.indexOf(giveItem)
+  if (slot < 0 || !run.offers.includes(takeItem)) throw new Error('Invalid market swap')
+  const next = equip(run, takeItem, slot)
+  return road(record(next, 'market', { giveItem, takeItem }), run.step + 1)
+}
+
+export function takeLoot(run, itemId, replaceIndex) {
+  requirePhase(run, 'loot')
+  if (itemId === null) return road(run, run.step + 1)
+  if (!run.loot.includes(itemId)) throw new Error('Item is not offered as loot')
+  const slot = run.items.length < RULES.inventorySize ? run.items.length : replaceIndex
+  if (!Number.isInteger(slot) || slot < 0 || slot >= RULES.inventorySize) {
+    throw new Error('Choose an inventory slot to replace')
+  }
+  return road(equip(run, itemId, slot), run.step + 1)
 }
 
 function withCombat(run, combat) {
-  return { ...run, hp: combat.player.hp, current: { ...run.current, combat } }
+  return {
+    ...run, hp: combat.player.hp, rep: combat.player.rep, cards: combat.cards, rewind: null,
+    current: { ...run.current, combat, event: combat.event },
+  }
 }
 
-export function place(run, itemId) {
+export function place(run, uid) {
   requirePhase(run, 'combat')
-  return withCombat(run, placeAction(run.current.combat, itemId))
+  return withCombat(run, placeAction(run.current.combat, uid))
 }
 
 export function unplace(run, index) {
@@ -81,78 +137,171 @@ function finish(run, ending) {
   return { ...run, phase: 'end', ending }
 }
 
+// Keep one bounded checkpoint even if resolution moved on to loot, the road
+// or a terminal state. Planning and committing a new choice close this window.
+function rewindPoint(run) {
+  const { combat, changes, turnStart } = run.current
+  return {
+    combat: combat.snapshot, changes: changes.slice(0, turnStart),
+    step: run.step, requests: run.requests, historyLength: run.history.length,
+  }
+}
+
+function restore(run) {
+  const { combat, changes, step, requests, historyLength } = run.rewind
+  return withCombat({
+    ...run, phase: 'combat', step, requests, ending: null, offers: null, loot: null,
+    history: run.history.slice(0, historyLength), exaggeratedThisTurn: false,
+    current: { changes, lies: changes.filter(c => c.deck), turnStart: changes.length },
+  }, checkpoint(combat))
+}
+
+export function lieCost(run, rewind = run.phase !== 'combat') {
+  const state = rewind ? run.rewind : run.current
+  const [, when, where] = modifiers(state.combat.event)
+  const count = state.changes.filter(change => change.deck).length
+  return (RULES.lieCost + count + (when.lieExtra ?? 0)) * (where.lieMultiplier ?? 1)
+    + (rewind ? RULES.retellExtra : 0)
+}
+
+export function canRetell(run) {
+  return !!run.rewind && run.rewind.combat.player.rep >= lieCost(run, true)
+}
+
+export function lieOptions(run, deck) {
+  if (!lieDecks.includes(deck)) throw new Error('That deck cannot be swapped')
+  const state = run.phase === 'combat' ? run.current : run.rewind
+  if (!state) return []
+  const { event } = state.combat
+  if (deck === 'who' && CARDS.who[event.who].boss) return []
+  // Immediately after resolve the same two choices work for a new lie and
+  // for Retell, even if the player changed this deck during the last turn.
+  const pool = Object.keys(CARDS[deck]).filter(id =>
+    id !== event[deck] && id !== run.rewind?.combat.event[deck] && !CARDS[deck][id].boss)
+  const stream = 10 + lieDecks.indexOf(deck) + 3 * state.changes.length
+  return stepRng({ ...run, step: run.rewind?.step ?? run.step }, stream).shuffle(pool).slice(0, 2)
+}
+
+function spend(run, combat, change, cost) {
+  if (cost > run.rep) throw new Error('Not enough Reputation')
+  const rep = run.rep - cost
+  const next = withCombat(run, { ...combat, player: { ...combat.player, rep } })
+  next.current.changes = [...run.current.changes, change]
+  if (change.deck) next.current.lies = [...run.current.lies, change]
+  else next.exaggeratedThisTurn = true
+  return rep ? next : finish(record(next, 'lose'), 'booed')
+}
+
+function rewrite(run, deck, id, rewind) {
+  if (!lieOptions(run, deck).includes(id)) throw new Error('Invalid lie option or protected boss')
+  const cost = lieCost(run, rewind)
+  const state = rewind ? restore(run) : run
+  const { combat, event } = state.current
+  const change = { deck, from: event[deck], to: id, retell: rewind, turn: combat.turn }
+  const next = spend(state, swapCard(combat, deck, id), change, cost)
+  if (rewind && next.phase === 'combat') {
+    // A second retelling of this turn must still pay the rising price.
+    next.current.turnStart = next.current.changes.length
+    next.current.combat = checkpoint(next.current.combat)
+  }
+  return next
+}
+
+export function lie(run, deck, cardId) {
+  requirePhase(run, 'combat')
+  return rewrite(run, deck, cardId, false)
+}
+
+export function retell(run, deck, cardId) {
+  if (!canRetell(run)) throw new Error('Cannot retell this turn')
+  return rewrite(run, deck, cardId, true)
+}
+
+export function exaggerateOptions(run) {
+  if (run.phase !== 'combat' || run.exaggeratedThisTurn) return []
+  return stepRng(run, 100 + run.current.combat.turn).shuffle(Object.keys(EXAGGERATIONS)).slice(0, 2)
+}
+
+export function exaggerateCost(run, id) {
+  const [, when] = modifiers(run.current.event)
+  return Math.max(1, EXAGGERATIONS[id].cost - (when.discount ?? 0))
+}
+
+export function exaggerate(run, id) {
+  requirePhase(run, 'combat')
+  if (!exaggerateOptions(run).includes(id)) throw new Error('Choose an offered exaggeration once per turn')
+  const { combat } = run.current
+  const uid = `extra-${combat.turn}-${id}`
+  const cards = { ...run.cards, [uid]: { id, item: null, sharpened: false } }
+  return spend(run, { ...combat, cards, hand: [...combat.hand, uid] },
+    { exaggeration: id, turn: combat.turn }, exaggerateCost(run, id))
+}
+
+function victory(run) {
+  const { combat, event, changes } = run.current
+  const [what, when, where] = modifiers(event)
+  const honest = !changes.length
+  const used = new Set(combat.log.filter(e => e.card && !e.cancelled).map(e => run.cards[e.card].id))
+  const fulfilled = []
+  const requests = run.requests.map(request => {
+    if (request.done) return request
+    const { match = {}, use, honest: needsHonesty, turns } = REQUESTS[request.id]
+    if (Object.entries(match).some(([deck, id]) => event[deck] !== id)
+      || (use && !used.has(use)) || (needsHonesty && !honest) || (turns && turns !== combat.turn)) return request
+    fulfilled.push(request.id)
+    return { ...request, done: true }
+  })
+  const reward = RULES.requestRep * (where.requestMultiplier ?? 1) + (when.requestExtra ?? 0)
+  const rep = Math.min(RULES.maxRep, run.rep + (what.winRep ?? 0) + (where.winRep ?? 0)
+    + (honest ? when.honestRep ?? RULES.honestRep : 0) + fulfilled.length * reward)
+  const next = record({ ...run, rep, requests }, 'win', { honest, fulfilled, turns: combat.turn })
+  if (CARDS.who[event.who].boss) return finish(next, 'win')
+  const loot = itemOffers(run, what.lootOffers ?? where.lootOffers ?? RULES.lootOffers)
+  return { ...next, phase: 'loot', loot }
+}
+
 export function resolve(run) {
   requirePhase(run, 'combat')
-  const { event } = run.current
   const { combat, events } = resolveTurn(run.current.combat)
   let next = withCombat(run, combat)
-  if (combat.over) {
-    next = record(next, event, combat.lie ? [combat.lie] : [], combat.over)
-    if (combat.over === 'lose') next = finish(next, 'dead')
-    else if (combat.over === 'fled' && CARDS.who[event.who].boss) next = finish(next, 'booed')
-    else if (combat.over === 'fled') next = road(next, run.step + 1)
-    else {
-      next.rep += CARDS.what[event.what].modifiers.winRep ?? 0
-      if (CARDS.who[event.who].boss) next = finish(next, 'win')
-      else {
-        const loot = stepRng(run, 3).shuffle(itemPools.loot).slice(0, RULES.lootOffers)
-        next = { ...next, phase: 'loot', loot }
-      }
-    }
-  }
-  return { run: next, events }
+  next.exaggeratedThisTurn = false
+  if (combat.over === 'win') next = victory(next)
+  else if (combat.over === 'lose') next = finish(record(next, 'lose'), next.hp ? 'booed' : 'dead')
+  else if (combat.over === 'fled') {
+    next = record(next, 'fled')
+    next = CARDS.who[combat.event.who].boss ? finish(next, 'booed') : road(next, run.step + 1)
+  } else next.current.turnStart = next.current.changes.length
+  return { run: { ...next, rewind: rewindPoint(run) }, events }
 }
 
-export function lie(run, deck) {
-  requirePhase(run, 'combat')
-  const current = run.current
-  const seed = stepRng(run, 2).int(0, 0xffffffff)
-  const { combat, event } = swapCard(current.combat, current.event, deck, seed)
-  const next = {
-    ...run, rep: run.rep - RULES.lieCost,
-    current: { event, combat, lied: true, lies: [deck] },
-  }
-  return next.rep === 0 ? finish(record(next, event, [combat.lie], 'lose'), 'booed') : next
-}
-
-export function takeLoot(run, itemId, replaceIndex) {
-  requirePhase(run, 'loot')
-  const items = [...run.items]
-  if (itemId !== null) {
-    if (!run.loot.includes(itemId)) throw new Error('Item is not offered as loot')
-    if (items.length < RULES.inventorySize) items.push(itemId)
+function narrate(entry) {
+  const { event, changes, result } = entry
+  const original = { ...event }
+  for (const change of [...changes].reverse()) if (change.deck) original[change.deck] = change.from
+  const where = CARDS.where[original.where].name
+  const when = CARDS.when[original.when].name
+  if (result === 'rest') return entry.sharpen
+    ? `At the ${where}, I sharpened my ${ITEMS[entry.item].name}.`
+    : `At the ${where}, I rested and recovered ${entry.healed} HP.`
+  if (result === 'market') return `At the ${where}, I traded my ${ITEMS[entry.giveItem].name} for a ${ITEMS[entry.takeItem].name}.`
+  let line = `${when}, ${where}. There I faced the ${CARDS.who[original.who].name}.`
+  for (const { deck, from, to, retell, exaggeration } of changes) {
+    if (exaggeration) line += ' ' + EXAGGERATIONS[exaggeration].line
     else {
-      if (!Number.isInteger(replaceIndex) || replaceIndex < 0 || replaceIndex >= items.length) {
-        throw new Error('Choose an inventory slot to replace')
-      }
-      items[replaceIndex] = itemId
+      const article = deck === 'when' ? '' : 'the '
+      const before = article + CARDS[deck][from].name
+      const after = article + CARDS[deck][to].name
+      line += retell ? ` No, wait — it wasn't ${before}, it was ${after}!` : ` I swear it was ${after}! (Lie)`
     }
   }
-  return road({ ...run, items }, run.step + 1)
+  if (result === 'win') line += entry.honest ? " I won, and that's the honest truth!" : ' I won!'
+  if (result === 'fled') line += ' They ran away.'
+  if (result === 'lose') line += ' That was the end of my tale.'
+  return line
 }
 
 export function tale(run) {
-  const lines = run.history.map(({ event, lies, result }) => {
-    const when = CARDS.when[event.when].name.toLowerCase()
-    const where = CARDS.where[event.where].name.toLowerCase()
-    if (result === 'rest') return `I rested in the ${where} (${when}).`
-
-    const told = { ...event }
-    for (const { deck, from } of lies) told[deck] = from
-    const foe = CARDS.who[told.who].name
-    const originalWhen = CARDS.when[told.when].name.toLowerCase()
-    const originalWhere = CARDS.where[told.where].name.toLowerCase()
-    let line = `In the ${originalWhere} (${originalWhen}), I faced ${foe}.`
-    for (const { deck, to } of lies) {
-      if (deck === 'who') line += ` I swear it was ${CARDS.who[to].name}! (Lie)`
-      if (deck === 'when') line += ` I swear it was ${when}! (Lie)`
-      if (deck === 'where') line += ` I swear it was in the ${where}! (Lie)`
-    }
-    if (result === 'win') line += ' I won.'
-    if (result === 'fled') line += ' They ran away.'
-    if (result === 'lose') line += ' That was the end of my tale.'
-    return line
-  })
   const score = run.hp + RULES.repScore * run.rep + RULES.bossScore * Number(run.ending === 'win')
-  return { lines, score }
+    + RULES.requestScore * run.requests.filter(request => request.done).length
+  return { lines: run.history.map(narrate), score }
 }

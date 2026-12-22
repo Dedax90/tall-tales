@@ -329,10 +329,82 @@ button.attrezzo:active:not([aria-disabled=true]){transform:translateY(1px)}
   .finale .capo{width:min(36%,390px);flex-direction:column;justify-content:center;text-align:center;gap:16px}
   .finale .tav{height:min(42dvh,330px)}
 }
+
+/* ---------- v2 pieces ---------- */
+.tipo .iniziale{width:auto;height:auto;font-size:20px;padding:0 3px}
+.pezzo .iniziale{font-size:30px}
+.iniziale{display:grid;place-items:center;width:100%;height:100%;font-family:var(--black);font-size:2.2em;color:var(--red2);line-height:1}
+.richieste{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;margin:-2px 0 2px}
+.richieste .chi-vuole{display:flex;align-items:center;gap:5px;font-family:var(--sc);font-size:15px;color:var(--ink2)}
+.richieste .chi-vuole .ic{width:22px;height:22px}
+.richiesta{font-style:italic;font-size:14.5px;line-height:1.1;padding:3px 10px 4px;background:#fffaf0;border:1.5px solid var(--ink);box-shadow:0 2px 3px #22170e33;transform:rotate(-1deg)}
+.richiesta:nth-child(odd){transform:rotate(1.2deg)}
+.richiesta.fatta{text-decoration:line-through;text-decoration-color:var(--red);opacity:.6}
+.richieste.corte{margin:0}
+.foglio .tratto{margin:0;font-style:italic;font-size:13.5px;line-height:1.15;color:var(--red2)}
+.segno{display:inline-flex;align-items:center;gap:1px;font-family:var(--sc);font-size:14px;color:var(--red2);line-height:1}
+.segno .ic{width:16px;height:16px}.segno.blu{color:#2f5d8a}
+.targa .segno{position:absolute;top:-14px;right:-8px;background:var(--paper);border:1.5px solid var(--ink);border-radius:10px;padding:1px 5px}
+.ripensa{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;gap:6px;margin:6px auto 0;padding:5px 14px 6px;font-style:italic;font-size:16px;color:var(--red2);background:#fffaf0;border:1.5px solid var(--red2);box-shadow:0 2px 4px #22170e40;animation:invito 1.6s ease-in-out infinite}
+.ripensa .ic{width:22px;height:22px}.ripensa i{font-style:normal;font-family:var(--sc);font-size:14px}
+.ripensa:hover{background:#fff}
+@keyframes invito{50%{transform:rotate(-1.2deg) scale(1.03)}}
+.mano{flex:none;display:flex;justify-content:center;gap:9px;margin-top:10px;flex-wrap:wrap}
+.mano .attrezzo{width:clamp(70px,9.5vw,108px)}
+.attrezzo.affilata::after{content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fffaf0}
+.attrezzo.esagerata{outline:2px solid #c99a2e;outline-offset:2px}
+.vanto{all:unset;box-sizing:border-box;cursor:pointer;width:clamp(56px,7vw,76px);display:grid;place-items:center;align-content:center;gap:2px;border:2px dashed #9a6a08;border-radius:4px;color:#9a6a08;background:#fff6dd80}
+.vanto .ic{width:30px;height:30px}.vanto b{font-family:var(--sc);font-weight:400;font-size:14px}
+.vanto:hover:not(:disabled){background:#fff6dd;transform:translateY(-2px)}
+.vanto:disabled{opacity:.35;cursor:default}
+.pile{flex:none;display:flex;justify-content:center;gap:14px;margin-top:6px;font-family:var(--sc);font-size:13px;color:var(--ink2)}
+.pile span{display:flex;align-items:center;gap:3px}.pile .ic{width:16px;height:16px}
+.finestra{height:calc(var(--lane) - 4px);background:repeating-linear-gradient(135deg,#2f5d8a40 0 6px,#2f5d8a22 6px 12px);border:2px solid #2f5d8acc;border-radius:3px;display:flex;align-items:flex-start;justify-content:flex-end;padding:1px 3px;z-index:0;pointer-events:none}
+.finestra .ic{width:14px;height:14px}.finestra b{font-family:var(--sc);font-size:12px;color:#fff;text-shadow:0 0 2px #000;line-height:1}
+.corsia .tipo{z-index:1}
+.scelta{text-align:center;max-width:620px}
+.attrezzo .ico .iniziale{font-size:min(56px,10vw);overflow:hidden}
+.scelta .scelte .attrezzo{padding:8px 6px 8px;gap:3px}
+.scelta .scelte .attrezzo .ico{width:min(12dvh,96px);height:min(12dvh,96px)}
+.scelta .scelte .attrezzo b{font-size:16px}
+.scelta .scelte .attrezzo .eff{font-size:13px;line-height:1.1}
+.scelta h2{font-size:24px;line-height:1.1}
+.scelta p{margin:0 0 10px;font-style:italic}
+.scelta .riga{font-family:var(--sc);font-size:15px;font-weight:400;margin:8px 0 4px;color:var(--ink2)}
+.scelta .scelte{margin-bottom:6px}
+.opzione .prezzo{display:flex;align-items:center;justify-content:center;gap:2px;font-family:var(--sc);font-size:15px;color:var(--red2)}
+.opzione .prezzo .ic{width:20px;height:20px}
+.scelte.oggetti{grid-template-columns:repeat(auto-fit,minmax(0,230px))}
+.carte-di{display:grid;gap:4px;width:100%;margin-top:4px;text-align:left}
+.carte-di>span{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;font-size:13.5px;line-height:1.1}
+.carte-di .gettone{width:24px;height:24px;font-size:12px}
+.carte-di i{font-style:normal;font-family:var(--sc)}
+.carte-di em{font-style:normal;display:flex;align-items:center;gap:2px;font-family:var(--sc)}.carte-di .ic{width:16px;height:16px}
+.mazzo-intero{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 10px;max-width:760px}
+.mazzo-intero .attrezzo{width:92px}
+@media (max-width:899px){
+  .mano{gap:6px;margin-top:8px}.mano .attrezzo{width:calc((100% - 5 * 6px - 56px) / 5);min-width:52px}
+  .vanto{width:50px}.vanto .ic{width:24px;height:24px}.vanto b{font-size:12px}
+  .richiesta{font-size:12.5px;padding:2px 7px 3px}.richieste .chi-vuole{font-size:13px}
+  .ripensa{font-size:14px;padding:4px 10px}
+  .mazzo-intero .attrezzo{width:74px}
+  .scelta{padding:14px 12px 12px}.scelta h2{font-size:20px}.scelta p{font-size:14px;margin-bottom:4px}
+  .scelta .scelte{gap:10px}.scelta .scelte .attrezzo .ico{width:min(9dvh,72px);height:min(9dvh,72px)}
+  .scelta .scelte .attrezzo b{font-size:14px}.scelta .riga{margin:4px 0 2px}
+  .carte-di>span{font-size:12px}
+  .bottino{justify-content:safe center;gap:10px}
+  .bottino .tav{height:min(17dvh,150px)}
+  .scelte.oggetti,.scelte.piccole{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
+  .scelte.oggetti .attrezzo,.scelte.piccole .attrezzo{padding:6px 2px 6px}
+  .scelte.oggetti .attrezzo .ico,.scelte.piccole .attrezzo .ico{width:min(11dvh,64px);height:min(11dvh,64px)}
+  .scelte.oggetti .attrezzo b,.scelte.piccole .attrezzo b{font-size:13.5px}
+  .carte-di{gap:3px}.carte-di>span{grid-template-columns:auto 1fr;font-size:11.5px;gap:3px}
+  .carte-di em{grid-column:2;margin-top:-2px}.carte-di .gettone{width:20px;height:20px;font-size:11px}
+}
 </style>
 </head>
 <body>
 <div id="app"><main><p>Loading…</p></main></div>
-<script type="module" src="ui/app.js?v=1797939362"></script>
+<script type="module" src="ui/app.js?v=1797942773"></script>
 </body>
 </html>
