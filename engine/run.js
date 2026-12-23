@@ -1,6 +1,6 @@
-import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1798012198'
-import { createRng } from './rng.js?v=1798012198'
-import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1798012198'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1798012890'
+import { createRng } from './rng.js?v=1798012890'
+import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1798012890'
 
 const itemPools = { starter: [], loot: [] }
 for (const [id, item] of Object.entries(ITEMS)) itemPools[item.pool].push(id)
@@ -16,8 +16,10 @@ function road(run, step) {
   const rng = stepRng({ ...run, step }, 0)
   const boss = step === RULES.bossStep
   const pool = boss ? rng.shuffle(bosses) : roadFoes.filter(id => FOES[id].tier === Math.ceil(step / 2))
+  // The tale opens on the road: no resting before anything has happened.
+  const whats = Object.keys(CARDS.what).filter(id => !(step === 1 && CARDS.what[id].tags.includes('Rest')))
   const offers = Array.from({ length: boss ? 2 : RULES.roadOffers }, (_, i) => {
-    const what = boss ? RULES.bossWhat : rng.pick(Object.keys(CARDS.what))
+    const what = boss ? RULES.bossWhat : rng.pick(whats)
     return {
       what, who: boss ? pool[i] : CARDS.what[what].tags.includes('Combat') ? rng.pick(pool) : null,
       when: rng.pick(Object.keys(CARDS.when)), where: rng.pick(Object.keys(CARDS.where)),
