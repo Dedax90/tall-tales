@@ -1,7 +1,7 @@
 // Tall Tales v2 — UI. Talks only to engine/run.js (+ data for names). Art from img/ (manifest), text fallback.
-import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1797951352'
-import * as R from '../engine/run.js?v=1797951352'
-import { IMG, SLICE, VER } from '../img/manifest.js?v=1797951352'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, ACTIONS, cardAction } from '../engine/data.js?v=1798012198'
+import * as R from '../engine/run.js?v=1798012198'
+import { IMG, SLICE, VER } from '../img/manifest.js?v=1798012198'
 
 const app = document.getElementById('app')
 
@@ -34,6 +34,11 @@ const TRAITS = {
   drumroll: 'Each Drumroll that lands: +1 damage for the fight', hollow: 'Hollow: −1 from every hit', honk: 'Opens every turn with a Honk',
   miasma: 'Miasma weakens your next attack', waltz: 'Below half health he sits down and only twirls', howl: 'Each Howl: claws +1',
   objection: 'Objection!: swaps your next card for another from your pile',
+  toughSkin: 'Tough skin: shrugs off 1 damage from the first hit each turn',
+  pikeWall: 'Pike wall: a long reach and a stubborn guard',
+  enrage: 'Below half health it loses its temper and claws twice as fast',
+  hex: 'Hex: changes WHEN or WHERE in the middle of the fight',
+  twoPhases: 'First beat the Duke’s Guard, then the Duke himself steps in',
 }
 
 let run = null
@@ -142,7 +147,7 @@ function rulesSheet() {
   return `<div class="velo" id="rules-close"><div class="regole">
     <h2>How to play</h2><ul>
       <li>${ic('scroll')}<span><b>Win the tavern’s applause.</b> Beaten foes give fame, what the tavern asks for gives a lot more, boasts thrill the crowd. Credibility left counts double at the end.</span></li>
-      <li>${ic('skull')}<span><b>The road:</b> six steps, then the final duel. The tale grows wilder as it goes: later foes are tougher.</span></li>
+      <li>${ic('skull')}<span><b>The road:</b> six steps, then the final duel. Foes get tougher as the tale goes on, and at the end you choose your villain.</span></li>
       <li>${ic('hourglass')}<span><b>Fights:</b> draw a hand from your kit, set each card once on the stick, then <i>Let it happen</i>. ${ic('shield')} A parry only catches blows landing shortly after it; ${ic('push')} pushed past the end, a move never happens.</span></li>
       <li>${ic('quill')}<span><b>Lie</b> about who, when or where; say <i>“No, wait…”</i> to tell a bad turn again (once per event); <b>boast</b> an absurd weapon.</span></li>
       <li>${ic('tankard')}<span>All of it costs <b>credibility</b>. Honest wins and requests win it back. At zero nobody believes you — and a dead storyteller only gets half the applause.</span></li>
@@ -151,11 +156,11 @@ function rulesSheet() {
 
 /* ---------- road ---------- */
 function road() {
-  const boss = run.offers.length === 1
+  const boss = run.offers.some(ev => ev.who && CARDS.who[ev.who]?.boss)
   return `<div class="intesta"><h2>${boss ? 'The final duel' : 'What happened next?'}</h2>
-      <p>${lastNote ? esc(lastNote) : boss ? 'Every tale needs a villain.' : 'Pick the story. The tavern leans in.'}</p></div>
+      <p>${lastNote ? esc(lastNote) : boss ? 'Every tale needs a villain. Who was it, in the end?' : 'Pick the story. The tavern leans in.'}</p></div>
     ${requestsHtml()}
-    <div class="fogli${boss ? ' uno' : ''}" style="--n:${run.offers.length}">${run.offers.map((ev, i) => sheet(ev, i, boss)).join('')}</div>
+    <div class="fogli${boss && run.offers.length === 1 ? ' uno' : ''}" style="--n:${run.offers.length}">${run.offers.map((ev, i) => sheet(ev, i, boss)).join('')}</div>
     ${kitTray()}`
 }
 
@@ -183,7 +188,7 @@ function sheet(ev, i, boss) {
   return `<button class="foglio${boss ? ' boss' : ''}" data-offer="${i}">
     <div class="vista${dark(ev) ? ' notte-velo' : ''}" style="${bg('luoghi', ev.where)}">
       ${combat ? art('personaggi', ev.who, 'chi', foe.name) : art('carte', ev.what, 'chi', what.name)}
-      ${combat ? `<span class="hp">${ic('heart')}${foe.hp}</span><span class="fama" title="Fame: applause if you beat it">${ic('scroll')}${foe.fame}</span>` : ''}
+      ${combat ? `<span class="hp" title="${foe.guard ? `${esc(FOES[foe.guard].name)} ${FOES[foe.guard].hp}, then the Duke ${foe.hp}` : 'Health'}">${ic('heart')}${foe.guard ? `${FOES[foe.guard].hp}+` : ''}${foe.hp}</span><span class="fama" title="Fame: applause if you beat it">${ic('scroll')}${foe.fame}</span>` : ''}
       ${wanted(ev) ? `<span class="voluto">The tavern asked for this!</span>` : ''}</div>
     <div class="testo"><h3>${title}</h3>
       <div class="mods">${combat ? chip('what', ev.what) : ''}${chip('when', ev.when)}${chip('where', ev.where)}</div>
@@ -393,6 +398,8 @@ const TIPS = [
     text: () => `Claim you had an absurd weapon with you: a cannon in your boot, Charlemagne’s sword… It costs credibility, but if you win, the crowd adds +${RULES.boastApplause} applause.` },
   { id: 'retell', when: () => !busy && R.canRetell(run), at: '#retell', title: '“No, wait… that’s not how it went!”',
     text: () => `Did the last turn go badly, or did you die? Tell it again: the turn rewinds and you change one card of the story. You can do it only once per event, and it costs a lot of credibility.` },
+  { id: 'boss', when: () => run.phase === 'road' && run.offers.some(ev => ev.who && CARDS.who[ev.who]?.boss), at: '.fogli', title: 'The final duel',
+    text: () => `Every tale needs a villain, and you choose which one. Each has a trick of its own: read it on the sheet. A tougher villain is worth more fame.` },
   { id: 'loot', when: () => run.phase === 'loot', at: '.scelte.oggetti', title: 'Spoils',
     text: () => `An item brings new cards into your deck: they are listed under it. You can carry ${RULES.inventorySize} items. Picking one more makes you leave one behind.` },
   { id: 'rest', when: () => run.phase === 'rest', at: '.mazzo-intero', title: 'A quiet rest',
@@ -566,6 +573,15 @@ async function animate(events) {
     else if (ev.kind === 'buff') pop(scena, side, `${ic('sword')}↑`, '#a8281c')
     else if (ev.kind === 'repLoss') pop(scena, other, `${ic('tankard')}−${ev.value}`, '#a8281c')
     else if (ev.kind === 'replace') pop(scena, other, 'Objection!', '#a8281c')
+    else if (ev.kind === 'hex') {
+      pop(scena, side, 'Hex!', '#5a3a7a'); flash(`The witch’s hex! ${ev.deck.toUpperCase()} is now ${cardOf(ev.deck, ev.to).name}.`)
+      const sc = document.getElementById('scena'); if (ev.deck === 'where' && has('luoghi', ev.to)) sc.style.backgroundImage = `url(${src('luoghi', ev.to)})`
+      await sleep(900)
+    } else if (ev.kind === 'phase') {
+      flash(`The guard falls… and the ${FOES[ev.to].name} himself steps in!`)
+      const img = document.querySelector('#fig-foe img'); if (img && has('personaggi', ev.to)) img.src = src('personaggi', ev.to)
+      await sleep(1200)
+    }
     await sleep(560)
     document.querySelectorAll('.colpito').forEach(x => x.classList.remove('colpito'))
   }

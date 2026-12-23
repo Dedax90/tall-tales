@@ -1,5 +1,5 @@
-import { CARDS, FOES, ITEMS, RULES, cardAction, escalation, inventory, modifiers } from './data.js?v=1797951352'
-import { createRng } from './rng.js?v=1797951352'
+import { CARDS, FOES, ITEMS, RULES, cardAction, inventory, modifiers } from './data.js?v=1798012198'
+import { createRng } from './rng.js?v=1798012198'
 
 export function timelineLength(event) {
   const lengths = modifiers(event).map(m => m.timelineLength).filter(Boolean)
@@ -11,13 +11,23 @@ function turnRng(combat, stream) {
   return createRng(combat.seed + Math.imul(4 * combat.turn + stream, 0x9e3779b9))
 }
 
-function maxFoeHp(event, tier = { hp: 1 }) {
-  return Math.round(FOES[event.who].hp * tier.hp) + (CARDS.where[event.where].modifiers.foeHp?.[event.who] ?? 0)
+function maxFoeHp(event, id) {
+  return FOES[id].hp + (CARDS.where[event.where].modifiers.foeHp?.[id] ?? 0)
+}
+
+function freshFoe(combat, id) {
+  const maxHp = maxFoeHp(combat.event, id)
+  const { sets } = FOES[id]
+  const traits = { bonus: 0 }
+  if (sets) traits.set = turnRng(combat, 3).int(0, sets.length - 1)
+  return { id, hp: maxHp, maxHp, weaken: 0, traits }
 }
 
 function foeActions(combat) {
   const { event, foe, turn, patternStartTurn, L } = combat
-  const { actions, pattern, trait, injuredPattern } = FOES[foe.id]
+  const enemy = FOES[foe.id]
+  const { actions, trait, injuredPattern } = enemy
+  const pattern = enemy.sets?.[foe.traits.set] ?? enemy.pattern
   let ids = pattern[(turn - patternStartTurn) % pattern.length]
   if (trait === 'stagger') ids = turnRng(combat, 1).shuffle(ids)
   if (injuredPattern && foe.hp * 2 < foe.maxHp) ids = injuredPattern
@@ -29,7 +39,8 @@ function foeActions(combat) {
   for (const [i, id] of ids.entries()) {
     const action = actions[id]
     time += action.tu
-    const t = Math.max(1, time + (i === 0 ? when.firstDelay ?? 0 : 0))
+    const offset = i === 0 ? (when.firstDelay ?? 0) - (enemy.firstAdvance ?? 0) : 0
+    const t = Math.max(1, time + offset)
     if (t <= L) plan.push({ action, t })
   }
   return plan
@@ -65,13 +76,12 @@ function deal(combat, bonus = 0) {
 }
 
 export function startCombat(event, player, seed = 0) {
-  const tier = escalation(player.step)
-  const hp = maxFoeHp(event, tier)
   const { cards, deck } = player.deck ? player : inventory(player.items)
   return deal({
-    seed, event: { ...event }, tier: { dmg: tier.dmg, hp: tier.hp }, turn: 1, patternStartTurn: 1, L: timelineLength(event),
-    foe: { id: event.who, hp, maxHp: hp, weaken: 0, traits: { bonus: 0 } },
-    player: { hp: player.hp, rep: player.rep ?? RULES.startingRep, weaken: 0 },
+    seed, event: { ...event }, turn: 1, patternStartTurn: 1, L: timelineLength(event),
+    foe: freshFoe({ seed, turn: 1, event }, FOES[event.who].guard ?? event.who),
+    enemyBonus: player.step >= 5 && player.step < RULES.bossStep ? RULES.lateDamage : 0,
+    player: { hp: player.hp, maxHp: player.maxHp ?? RULES.maxHp, rep: player.rep ?? RULES.startingRep, weaken: 0 },
     cards, draw: createRng(seed).shuffle(deck), discard: [], exhausted: [],
     playerPlan: [], parries: [], log: [], over: null,
   })
@@ -105,22 +115,20 @@ export function removeAction(combat, index) {
 export function swapCard(combat, deck, id) {
   requirePlanning(combat)
   const event = { ...combat.event, [deck]: id }
-  const maxHp = maxFoeHp(event, combat.tier)
+  const foe = deck === 'who' ? freshFoe({ ...combat, event }, id) : combat.foe
+  const maxHp = maxFoeHp(event, foe.id)
   const hp = Math.ceil(combat.foe.hp * maxHp / combat.foe.maxHp)
   const next = {
     ...combat, event, L: timelineLength(event),
     hand: [...combat.hand, ...combat.playerPlan.map(entry => entry.uid)], playerPlan: [],
-    foe: { ...combat.foe, hp, maxHp },
+    foe: { ...foe, hp, maxHp },
   }
-  if (deck === 'who') {
-    next.foe = { id, hp, maxHp, weaken: 0, traits: { bonus: 0 } }
-    next.patternStartTurn = combat.turn
-  }
+  if (deck === 'who') next.patternStartTurn = combat.turn
   return { ...next, foePlan: revealPlan(next) }
 }
 
 const priority = { parry: 0, push: 1, attack: 2 }
-const keywords = ['parry', 'push', 'dmg', 'heal', 'next', 'draw', 'weaken', 'wait', 'buff', 'repLoss', 'replace']
+const keywords = ['parry', 'push', 'dmg', 'heal', 'next', 'draw', 'weaken', 'wait', 'buff', 'repLoss', 'replace', 'hex']
 
 function entryFor(who, t, action, uid = null) {
   const effects = keywords.filter(key => key in action).map(key => key === 'dmg' ? 'attack' : key)
@@ -146,11 +154,11 @@ function attackValue(combat, entry, actor, bonus) {
   const [what, when, where] = modifiers(combat.event)
   const { foe } = combat
   const fromFoe = entry.who === 'foe'
-  const tags = fromFoe ? FOES[foe.id].tags : ITEMS[combat.cards[entry.uid].item]?.tags ?? []
+  const tags = fromFoe ? entry.action.tags ?? FOES[foe.id].tags : ITEMS[combat.cards[entry.uid].item]?.tags ?? []
   if (tags.includes(when.misfire)) return 0
   let value = entry.action.dmg + bonus
   if (fromFoe) {
-    value += actor.traits.bonus + (what.enemyBonus ?? 0) + (combat.tier?.dmg ?? 0)
+    value += actor.traits.bonus + (what.enemyBonus ?? 0) + combat.enemyBonus
       + (when.foeDamage?.[foe.id] ?? 0) + (where.foeDamage?.[foe.id] ?? 0)
   }
   for (const tag of tags) value += where.tagDamage?.[tag] ?? 0
@@ -164,12 +172,16 @@ function hurt(target, amount) {
   return lost
 }
 
-function strike(event, target, windows) {
+function strike(event, target, windows, skin) {
   for (const window of windows) {
     if (event.t > window.t + window.w) continue
     const caught = Math.min(window.left, event.value - event.absorbed)
     window.left -= caught
     event.absorbed += caught
+  }
+  if (skin && event.value > event.absorbed) {
+    event.trait = 'toughSkin'
+    event.absorbed++
   }
   event.damage = hurt(target, event.value - event.absorbed)
 }
@@ -196,10 +208,11 @@ function outcome(combat, player, foe) {
 
 export function resolveTurn(combat) {
   requirePlanning(combat)
-  const [what, , where] = modifiers(combat.event)
+  const [what] = modifiers(combat.event)
   const player = { ...combat.player }
-  const foe = { ...combat.foe, traits: { ...combat.foe.traits } }
+  let foe = { ...combat.foe, traits: { ...combat.foe.traits } }
   const enemy = FOES[foe.id]
+  let skin = enemy.trait === 'toughSkin'
   const windows = { player: [], foe: [] }
   const events = []
   const draw = [...combat.draw]
@@ -217,6 +230,7 @@ export function resolveTurn(combat) {
 
   while (pending.length && player.hp && player.rep && foe.hp) {
     pending.sort(order)
+    const where = CARDS.where[combat.event.where].modifiers
     const entry = pending.shift()
     const { action, t, who, kind, uid, remaining } = entry
     const other = who === 'player' ? 'foe' : 'player'
@@ -240,7 +254,8 @@ export function resolveTurn(combat) {
         + (parried ? action.riposte ?? 0 : 0) : 0
       event.value = attackValue(combat, entry, actor, bonus)
       actor.weaken = 0
-      strike(event, target, windows[other])
+      strike(event, target, windows[other], who === 'player' && skin)
+      if (event.trait === 'toughSkin') skin = false
       if (who === 'foe') {
         attacked = true
         if (event.absorbed) parried = true
@@ -251,9 +266,22 @@ export function resolveTurn(combat) {
           for (let time = t + 1; time <= last; time++) pending.push({ ...entry, t: time, repeat: true })
         }
       }
+    } else if (kind === 'hex') {
+      const deck = rng.pick(['when', 'where'])
+      const from = combat.event[deck]
+      const to = rng.pick(Object.keys(CARDS[deck]).filter(id => id !== from))
+      Object.assign(event, { deck, from, to })
+      const changed = { ...combat.event, [deck]: to }
+      combat = { ...combat, event: changed, L: timelineLength(changed) }
+      // Existing triggers keep their times, but a shorter timeline can cut them off.
+      pending = pending.filter(e => {
+        if (e.t <= combat.L) return true
+        events.push({ ...eventFor(e), t, cancelled: true })
+        return false
+      })
     } else if (kind === 'heal') {
       if (who === 'player') event.value += where.healBonus ?? 0
-      actor.hp = Math.min(actor.maxHp ?? RULES.maxHp, actor.hp + event.value)
+      actor.hp = Math.min(actor.maxHp, actor.hp + event.value)
     } else if (kind === 'draw') extraDraw += event.value
     else if (kind === 'next') nextBonus += event.value
     else if (kind === 'weaken') target.weaken += event.value
@@ -273,13 +301,20 @@ export function resolveTurn(combat) {
         event.replacement = replacement
       }
     }
-    if (enemy.injuredPattern && foe.hp * 2 < foe.maxHp) {
+    if (enemy.trait === 'waltz' && foe.hp * 2 < foe.maxHp) {
       for (const e of pending) {
         if (e.who === 'foe' && e.kind === 'attack') {
           Object.assign(e, entryFor('foe', e.t, enemy.actions[enemy.injuredPattern[0]]))
         }
       }
     }
+  }
+
+  // Keep the boss WHO for fame, lies and history. The Duke starts next turn.
+  if (!foe.hp && enemy.phaseOnly) {
+    events.push({ kind: 'phase', from: foe.id, to: combat.event.who, t: events.at(-1).t, who: 'foe' })
+    foe = freshFoe(combat, combat.event.who)
+    combat = { ...combat, patternStartTurn: combat.turn + 1 }
   }
 
   const exhausted = [...combat.exhausted]

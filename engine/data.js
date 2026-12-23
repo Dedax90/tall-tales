@@ -1,56 +1,73 @@
 export const RULES = {
-  maxHp: 26, startingRep: 10, maxRep: 10, startingItems: 3, inventorySize: 5,
+  maxHp: 22, startingRep: 10, maxRep: 10, startingItems: 3, inventorySize: 5,
   timelineLength: 10, maxTurns: 10, handSize: 5, parryWindow: 3,
   roadOffers: 3, bossStep: 7, bossWhat: 'duel', lootOffers: 2, marketOffers: 3,
   lieCost: 1, retellExtra: 1, retellLethalExtra: 4, honestRep: 1, requestCount: 3, requestRep: 1,
   // Score = applause: fame of beaten foes + requests + boasts, plus credibility left.
   requestApplause: 10, boastApplause: 3, repScore: 2, deadFactor: 0.5,
-  // The tale escalates: later foes hit harder and last longer.
-  escalation: [{ from: 3, dmg: 1, hp: 1.35 }, { from: 5, dmg: 2, hp: 1.7 }],
+  lateDamage: 2,
+}
+
+const costs = {
+  dmg: [0, 2, 3, 5, 6, 7, 8, 9, 10],
+  parry: [0, 3, 5, 8],
+  push: [0, 3, 5, 7, 9],
+}
+
+// Price the largest component first. Window, tags and trait names are metadata.
+export function price(effects) {
+  const components = Object.keys(costs).filter(key => effects[key])
+  const base = Math.max(...components.map(key => costs[key][effects[key]]))
+  if (!Number.isFinite(base)) throw new RangeError('Expected an effect on the TU curve')
+  const extras = components.length - 1 + ['first', 'weaken', 'next', 'draw', 'heal', 'riposte', 'hits']
+    .filter(key => effects[key]).length
+  return Math.max(1, base + extras - Number(!!effects.exhaust))
 }
 
 // Keys are shared by player cards and foe actions. The first effect is the
 // number improved by sharpening.
 const action = (name, tu, effects) => ({ name, tu, ...effects })
 
+const priced = (name, effects) => action(name, price(effects), effects)
+
 export const ACTIONS = {
-  quickStab: action('Quick Stab', 2, { dmg: 1, first: 1 }),
-  throw: action('Throw', 3, { dmg: 3, exhaust: true }),
-  heavySwing: action('Heavy Swing', 7, { dmg: 5 }),
-  pommel: action('Pommel', 2, { dmg: 1, push: 1 }),
-  parry: action('Parry', 2, { parry: 3, w: 3 }),
-  shieldBash: action('Shield Bash', 3, { dmg: 2 }),
-  blind: action('Blind', 3, { push: 2 }),
+  quickStab: priced('Quick Stab', { dmg: 1, first: 1 }),
+  throw: priced('Throw', { dmg: 3, exhaust: true }),
+  heavySwing: priced('Heavy Swing', { dmg: 5 }),
+  pommel: priced('Pommel', { dmg: 1, push: 1 }),
+  parry: priced('Parry', { parry: 1, w: 3 }),
+  shieldBash: priced('Shield Bash', { dmg: 2 }),
+  blind: priced('Blind', { push: 2 }),
   sneezeBomb: action('Sneeze-bomb', 2, { weaken: 2 }),
   swig: action('Swig', 2, { heal: 2 }),
   dutchCourage: action('Dutch Courage', 1, { next: 3 }),
-  shot: action('Shot', 8, { dmg: 6 }),
+  shot: priced('Shot', { dmg: 6 }),
   reload: action('Reload', 2, { draw: 1 }),
-  hook: action('Hook', 5, { dmg: 3, push: 1 }),
-  keepAway: action('Keep Away', 2, { push: 2 }),
-  wall: action('Wall', 4, { parry: 5, w: 5 }),
-  brace: action('Brace', 1, { parry: 2, w: 2 }),
-  taunt: action('Taunt', 4, { push: 3 }),
+  hook: priced('Hook', { dmg: 3, push: 1 }),
+  keepAway: priced('Keep Away', { push: 2 }),
+  wall: priced('Wall', { parry: 2, w: 3 }),
+  brace: priced('Brace', { parry: 2, w: 3 }),
+  taunt: priced('Taunt', { push: 3 }),
   headsOrTails: action('Heads or Tails', 1, { draw: 2 }),
-  lunge: action('Lunge', 3, { dmg: 2, first: 2 }),
+  lunge: priced('Lunge', { dmg: 2, first: 2 }),
   riposte: action('Riposte', 3, { dmg: 1, riposte: 4 }),
-  duck: action('Duck', 1, { parry: 2, w: 2 }),
-  headbutt: action('Headbutt', 3, { dmg: 2, push: 1 }),
-  hurl: action('Hurl', 5, { dmg: 4 }),
-  hideBehindIt: action('Hide Behind It', 3, { parry: 3, w: 4 }),
-  ballad: action('Ballad', 3, { push: 2 }),
-  smashLute: action('Smash the Lute', 3, { dmg: 5, exhaust: true }),
-  wail: action('Wail', 5, { push: 3, weaken: 1 }),
-  chicken: action('Chicken!', 2, { push: 2, weaken: 1 }),
-  peck: action('Peck', 1, { dmg: 1 }),
+  duck: priced('Duck', { parry: 2, w: 3 }),
+  headbutt: priced('Headbutt', { dmg: 2, push: 1 }),
+  hurl: priced('Hurl', { dmg: 4 }),
+  hideBehindIt: priced('Hide Behind It', { parry: 3, w: 3 }),
+  ballad: priced('Ballad', { push: 2 }),
+  smashLute: priced('Smash the Lute', { dmg: 5, exhaust: true }),
+  wail: priced('Wail', { push: 3, weaken: 1 }),
+  chicken: priced('Chicken!', { push: 2, weaken: 1 }),
+  peck: priced('Peck', { dmg: 1 }),
   riggedRoll: action('Rigged Roll', 1, { draw: 2 }),
   cheat: action('Cheat', 1, { next: 2 }),
-  poke: action('Poke', 1, { dmg: 1, first: 1 }),
-  slap: action('Slap', 2, { dmg: 2 }),
-  barrel: action('Barrel', 4, { dmg: 4, exhaust: true }),
+  poke: priced('Poke', { dmg: 1, first: 1 }),
+  slap: priced('Slap', { dmg: 2 }),
+  barrel: priced('Barrel', { dmg: 4, exhaust: true }),
   miracle: action('Miracle', 3, { heal: 4, exhaust: true }),
   blessing: action('Blessing', 1, { next: 2 }),
-  trip: action('Trip', 5, { push: 4 }),
+  trip: priced('Trip', { push: 4 }),
   lasso: action('Lasso', 2, { weaken: 2 }),
 }
 
@@ -115,61 +132,99 @@ export function cardAction(state, uid) {
   return { ...base, [main]: base[main] + 1 }
 }
 
-const FAME = {goblins: 5, orc: 7, wolves: 4, gnomeGunner: 5, highwayman: 6, drunkFriar: 6, taxCollector: 5, janissaryBand: 8, hauntedArmour: 9, giantGoose: 4, plagueDoctor: 7, dancingBear: 8, werewolf: 8, captain: 20, rivalStoryteller: 20}
-function foe(name, hp, actions, pattern, extra = {}) {
-  return { name, hp, tags: ['Foe'], actions, pattern, ...extra }
+function foe(name, hp, fame, tier, actions, pattern, extra = {}) {
+  const rank = tier ? { tier } : { boss: !extra.phaseOnly }
+  return { name, hp, fame, ...rank, tags: ['Foe'], actions, pattern: pattern ?? extra.sets[0], ...extra }
 }
 
-export const FOES = Object.fromEntries(Object.entries({
-  goblins: foe('Goblins', 10, {
-    stab: action('Stab', 4, { dmg: 2 }), cover: action('Cover', 3, { parry: 2 }),
-  }, [['stab', 'stab'], ['cover', 'stab']]),
-  orc: foe('Orc', 15, {
-    smash: action('Smash', 7, { dmg: 5 }), grunt: action('Grunt', 3, { parry: 2 }),
-  }, [['grunt', 'smash'], ['smash']]),
-  wolves: foe('Wolves', 8, {
-    bite: action('Bite', 2, { dmg: 1 }),
+const shiv = priced('Shiv', { dmg: 1 })
+const dagger = priced('Dagger', { dmg: 2 })
+const buckler = priced('Buckler', { parry: 1 })
+const halberd = priced('Halberd', { dmg: 5 })
+const rapier = priced('Rapier', { dmg: 3 })
+const roundShield = priced('Round shield', { parry: 2 })
+
+export const FOES = {
+  wolves: foe('Wolves', 6, 4, 1, {
+    bite: priced('Bite', { dmg: 1 }),
   }, [['bite', 'bite', 'bite', 'bite'], ['bite', 'bite', 'bite']]),
-  gnomeGunner: foe('Gnome Gunner', 9, {
-    shot: action('Shot', 6, { dmg: 4 }), reload: action('Reload', 3, { wait: 0 }),
-  }, [['reload', 'shot'], ['shot']], { tags: ['Foe', 'Gun'] }),
-  highwayman: foe('Highwayman', 12, {
-    slash: action('Slash', 5, { dmg: 3 }), feint: action('Feint', 3, { push: 2 }),
-  }, [['feint', 'slash'], ['slash', 'slash']]),
-  drunkFriar: foe('Drunk Friar', 12, {
-    bottle: action('Bottle', 4, { dmg: 3 }), sermon: action('Sermon', 3, { push: 2 }),
+  goblins: foe('Goblins', 8, 5, 1, {
+    shiv, dagger, buckler, flintlock: priced('Flintlock', { dmg: 3, tags: ['Gun'] }),
+    net: priced('Net', { push: 2 }),
+  }, null, { sets: [
+    [['shiv', 'flintlock'], ['net', 'flintlock']],
+    [['dagger', 'flintlock'], ['buckler', 'dagger', 'dagger']],
+  ] }),
+  giantGoose: foe('Giant Goose', 7, 4, 1, {
+    honk: priced('Honk', { push: 1, trait: 'honk' }), peck: priced('Peck', { dmg: 2 }),
+  }, [['honk', 'peck', 'peck']], { firstAdvance: 2 }),
+  drunkFriar: foe('Drunk Friar', 10, 6, 1, {
+    bottle: priced('Bottle', { dmg: 3 }), sermon: priced('Sermon', { push: 2 }),
     swig: action('Swig', 2, { heal: 2 }),
   }, [['bottle', 'sermon', 'swig']], { trait: 'stagger' }),
-  taxCollector: foe('Tax Collector', 10, {
-    ledger: action('Ledger', 3, { dmg: 1 }), levy: action('Levy', 5, { repLoss: 1, trait: 'levy' }),
+  taxCollector: foe('Tax Collector', 8, 5, 1, {
+    ledger: priced('Ledger', { dmg: 1 }), levy: action('Levy', 5, { repLoss: 1, trait: 'levy' }),
   }, [['ledger', 'levy']], { turnLimit: 4 }),
-  janissaryBand: foe('Janissary Band', 14, {
-    scimitar: action('Scimitar', 5, { dmg: 3 }), drumroll: action('Drumroll', 6, { buff: 1, trait: 'drumroll' }),
-  }, [['drumroll'], ['scimitar', 'scimitar']]),
-  hauntedArmour: foe('Haunted Armour', 18, {
-    swing: action('Great swing', 8, { dmg: 7 }), clank: action('Clank', 4, { parry: 3 }),
-  }, [['swing'], ['clank', 'swing']], { trait: 'hollow', armour: 1 }),
-  giantGoose: foe('Giant Goose', 9, {
-    honk: action('Honk', 1, { push: 1, trait: 'honk' }), peck: action('Peck', 2, { dmg: 2 }),
-  }, [['honk', 'peck', 'peck', 'peck']]),
-  plagueDoctor: foe('Plague Doctor', 13, {
-    scalpel: action('Scalpel', 3, { dmg: 2 }), leeches: action('Leeches', 4, { heal: 3 }),
+
+  gnomeGunner: foe('Gnome Gunner', 9, 5, 2, {
+    shot: priced('Shot', { dmg: 4 }), reload: action('Reload', 3, { wait: 0 }),
+  }, [['reload', 'shot'], ['shot']], { tags: ['Foe', 'Gun'] }),
+  highwayman: foe('Highwayman', 12, 6, 2, {
+    slash: priced('Slash', { dmg: 3 }), feint: priced('Feint', { push: 2 }),
+  }, [['feint', 'slash'], ['slash', 'slash']]),
+  plagueDoctor: foe('Plague Doctor', 13, 7, 2, {
+    scalpel: priced('Scalpel', { dmg: 2 }), leeches: action('Leeches', 4, { heal: 3 }),
     miasma: action('Miasma', 3, { weaken: 2, trait: 'miasma' }),
   }, [['scalpel', 'leeches', 'miasma']]),
-  dancingBear: foe('Dancing Bear', 16, {
-    maul: action('Maul', 5, { dmg: 4 }), twirl: action('Twirl', 2, { push: 1 }),
-  }, [['maul', 'twirl']], { trait: 'waltz', injuredPattern: ['twirl', 'twirl', 'twirl', 'twirl', 'twirl'] }),
-  werewolf: foe('Werewolf', 14, {
-    claw: action('Claw', 3, { dmg: 3 }), howl: action('Howl', 4, { buff: 1, trait: 'howl' }),
-  }, [['claw', 'howl', 'claw']]),
-  captain: foe('Captain', 30, {
-    halberd: action('Halberd', 8, { dmg: 6 }), pikeWall: action('Pike wall', 4, { parry: 3 }),
-    shove: action('Shove', 2, { push: 2 }),
-  }, [['shove', 'halberd'], ['pikeWall', 'halberd'], ['shove', 'shove', 'pikeWall']], { boss: true }),
-  rivalStoryteller: foe('Rival Storyteller', 26, {
-    rapier: action('Rapier', 4, { dmg: 3 }), objection: action('Objection!', 5, { replace: 1, trait: 'objection' }),
-  }, [['objection', 'rapier'], ['rapier', 'objection']], { boss: true }),
-}).map(([id, f]) => [id, { ...f, fame: FAME[id] }]))
+  sharpshooter: foe('Sharpshooter', 15, 7, 2, {
+    arquebus: priced('Arquebus', { dmg: 7 }), buckler,
+  }, [['arquebus'], ['buckler']], { tags: ['Foe', 'Gun'] }),
+  orc: foe('Orc', 20, 7, 2, {
+    dagger, greatsword: priced('Greatsword', { dmg: 6 }),
+  }, [['dagger', 'dagger'], ['greatsword']], { trait: 'toughSkin' }),
+
+  janissaryBand: foe('Janissary Band', 19, 8, 3, {
+    scimitar: priced('Scimitar', { dmg: 3 }), drumroll: action('Drumroll', 6, { buff: 1, trait: 'drumroll' }),
+  }, [['drumroll'], ['scimitar', 'scimitar']]),
+  hauntedArmour: foe('Haunted Armour', 24, 9, 3, {
+    swing: priced('Great swing', { dmg: 7 }), clank: priced('Clank', { parry: 3 }),
+  }, [['swing'], ['clank']], { trait: 'hollow', armour: 1 }),
+  dancingBear: foe('Dancing Bear', 22, 8, 3, {
+    maul: priced('Maul', { dmg: 4 }), twirl: priced('Twirl', { push: 1 }),
+  }, [['maul', 'twirl']], { trait: 'waltz', injuredPattern: ['twirl', 'twirl', 'twirl'] }),
+  werewolf: foe('Werewolf', 19, 8, 3, {
+    claw: priced('Claw', { dmg: 3 }), howl: action('Howl', 4, { buff: 1, trait: 'howl' }),
+  }, [['claw', 'howl'], ['claw', 'claw']]),
+  shinyKnight: foe('Shiny Knight', 20, 9, 3, {
+    shiv, halberd, plate: priced('Plate armor', { parry: 3 }),
+    dagger, longSword: priced('Long sword', { dmg: 3 }), roundShield,
+  }, null, { sets: [
+    [['shiv', 'halberd'], ['plate', 'shiv']],
+    [['dagger', 'longSword'], ['roundShield', 'longSword']],
+  ] }),
+
+  captain: foe('Captain', 59, 22, null, {
+    halberd: priced('Halberd', { dmg: 6 }), pikeWall: priced('Pike wall', { parry: 3 }),
+    shove: priced('Shove', { push: 2 }),
+  }, [['halberd'], ['shove', 'shove'], ['halberd'], ['pikeWall']], { trait: 'pikeWall' }),
+  rivalStoryteller: foe('Rival Storyteller', 69, 25, null, {
+    rapier, objection: action('Objection!', 5, { replace: 1, trait: 'objection' }),
+  }, [['objection', 'rapier'], ['rapier', 'rapier']], { trait: 'objection' }),
+  dragon: foe('The Dragon', 59, 24, null, {
+    breath: priced('Fire breath', { dmg: 8 }), tail: priced('Tail swipe', { push: 3 }),
+    claw: priced('Claw', { dmg: 3 }),
+  }, [['breath'], ['tail']], { trait: 'enrage', injuredPattern: ['claw', 'claw'] }),
+  marshWitch: foe('The Marsh Witch', 43, 23, null, {
+    hex: action('Hex', 2, { hex: true, trait: 'hex' }),
+    sting: priced('Sting', { dmg: 2 }), brew: action('Brew', 2, { heal: 3 }),
+  }, [['hex', 'sting', 'sting', 'brew'], ['sting', 'sting', 'sting']], { trait: 'hex' }),
+  dukesGuard: foe("The Duke's Guard", 17, 0, null, {
+    halberd, roundShield,
+  }, [['halberd'], ['roundShield']], { trait: 'twoPhases', phaseOnly: true }),
+  grandDuke: foe('The Grand Duke', 32, 20, null, {
+    rapier, execution: priced('Off with his head!', { dmg: 8 }),
+  }, [['rapier', 'rapier'], ['execution']], { trait: 'twoPhases', guard: 'dukesGuard' }),
+}
 
 const card = (name, tags, modifiers = {}) => ({ name, tags, modifiers })
 export const CARDS = {
@@ -182,7 +237,7 @@ export const CARDS = {
     rest: card('Rest', ['Rest'], { heal: 6 }),
     market: card('Market', ['Market']),
   },
-  who: Object.fromEntries(Object.entries(FOES).map(([id, foe]) => [
+  who: Object.fromEntries(Object.entries(FOES).filter(([, foe]) => !foe.phaseOnly).map(([id, foe]) => [
     id, { ...card(foe.name, foe.tags), boss: !!foe.boss },
   ])),
   when: {
@@ -211,10 +266,6 @@ export const CARDS = {
     battlefield: card('Battlefield', ['Outdoor', 'Harsh'], { lootOffers: 3 }),
     windmill: card('Windmill', ['Indoor'], { timelineLength: 9, push: 1 }),
   },
-}
-
-export function escalation(step = 1) {
-  return RULES.escalation.filter(e => step >= e.from).at(-1) ?? { dmg: 0, hp: 1 }
 }
 
 export function modifiers(event) {

@@ -1,6 +1,6 @@
-import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1797951352'
-import { createRng } from './rng.js?v=1797951352'
-import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1797951352'
+import { CARDS, EXAGGERATIONS, FOES, ITEMS, REQUESTS, RULES, inventory, modifiers } from './data.js?v=1798012198'
+import { createRng } from './rng.js?v=1798012198'
+import { checkpoint, startCombat, placeAction, removeAction, resolveTurn, swapCard } from './combat.js?v=1798012198'
 
 const itemPools = { starter: [], loot: [] }
 for (const [id, item] of Object.entries(ITEMS)) itemPools[item.pool].push(id)
@@ -15,10 +15,11 @@ function stepRng(run, stream) {
 function road(run, step) {
   const rng = stepRng({ ...run, step }, 0)
   const boss = step === RULES.bossStep
-  const offers = Array.from({ length: boss ? 1 : RULES.roadOffers }, () => {
+  const pool = boss ? rng.shuffle(bosses) : roadFoes.filter(id => FOES[id].tier === Math.ceil(step / 2))
+  const offers = Array.from({ length: boss ? 2 : RULES.roadOffers }, (_, i) => {
     const what = boss ? RULES.bossWhat : rng.pick(Object.keys(CARDS.what))
     return {
-      what, who: CARDS.what[what].tags.includes('Combat') ? rng.pick(boss ? bosses : roadFoes) : null,
+      what, who: boss ? pool[i] : CARDS.what[what].tags.includes('Combat') ? rng.pick(pool) : null,
       when: rng.pick(Object.keys(CARDS.when)), where: rng.pick(Object.keys(CARDS.where)),
     }
   })
@@ -178,7 +179,7 @@ export function lieOptions(run, deck) {
   // Immediately after resolve the same two choices work for a new lie and
   // for Retell, even if the player changed this deck during the last turn.
   const pool = Object.keys(CARDS[deck]).filter(id =>
-    id !== event[deck] && id !== run.rewind?.combat.event[deck] && !CARDS[deck][id].boss)
+    id !== event[deck] && id !== run.rewind?.combat.event[deck] && (deck !== 'who' || FOES[id].tier === FOES[event.who].tier))
   const stream = 10 + lieDecks.indexOf(deck) + 3 * state.changes.length
   return stepRng({ ...run, step: run.rewind?.step ?? run.step }, stream).shuffle(pool).slice(0, 2)
 }
@@ -292,7 +293,9 @@ function narrate(entry) {
     ? `At the ${where}, I sharpened my ${ITEMS[entry.item].name}.`
     : `At the ${where}, I rested and recovered ${entry.healed} HP.`
   if (result === 'market') return `At the ${where}, I traded my ${ITEMS[entry.giveItem].name} for a ${ITEMS[entry.takeItem].name}.`
-  let line = `${when}, ${where}. There I faced the ${CARDS.who[original.who].name}.`
+  const name = CARDS.who[original.who].name
+  const opponent = original.who === 'grandDuke' ? "the Grand Duke and the Duke's Guard" : 'the ' + name.replace(/^The /, '')
+  let line = `${when}, ${where}. There I faced ${opponent}.`
   for (const { deck, from, to, retell, exaggeration } of changes) {
     if (exaggeration) line += ' ' + EXAGGERATIONS[exaggeration].line
     else {
